@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time series playground</title>
+<meta name="claude:search" content="An interactive teaching page about time series. Students move sliders and switch buttons to see additive and multiplicative models, decomposition into trend, seasonality and noise, lags and autocorrelation, missing-value imputation, stationarity, variance, differencing, ACF plots and ADF and KPSS test results. Laid out as chapters of live charts with short explanations and try-this exercises, like an interactive textbook or explorable explanation.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16191c);--ink:light-dark(#0e1113,#eef1f3);--mute:light-dark(#566069,#a3adb5);--panel:light-dark(#d5dbe0,#23292e);--card:light-dark(#eef1f3,#1d2226);--line:light-dark(#bfc8cf,#343c42);--grid:light-dark(#e3e7ea,#2a3035);--red:light-dark(#e8251a,#ff5b4b);--blue:light-dark(#2f6fb3,#6ea8e6);--steel:light-dark(#6b7783,#8b97a2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:600;line-height:1.08;margin:0 0 .5em}h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(24px,3vw,32px)}h3{font-size:18px}
+p{margin:0 0 1em;max-width:70ch}.mute{color:var(--mute)}.small{font-size:13px;color:var(--mute)}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}.wrap{max-width:1240px;margin:0 auto}
+.chap{background:var(--panel)}.chap h2{font-size:clamp(28px,4vw,44px);margin:0}.chap p{margin:.5em 0 0}
+.panel{background:var(--panel);border-radius:10px;padding:14px 16px;margin:0 0 16px;display:grid;gap:10px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}.row>label{color:var(--mute);font-size:15px;min-width:11em}.row input[type=range]{flex:1 1 180px}.row output{font-weight:500;min-width:5.5em;text-align:end;font-variant-numeric:tabular-nums}
+button,select{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input[type=range]{accent-color:var(--red);height:44px}input[type=checkbox]{accent-color:var(--red);width:20px;height:20px}.chk{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:15px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.cv{position:relative;width:100%;height:240px}.lab{font-size:14px;color:var(--mute);margin:14px 0 4px}
+.lg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin:8px 0}.lg span{display:inline-flex;align-items:center;gap:6px}.sw{display:inline-block;width:16px;height:0;border-top:3px solid}.dot{width:10px;height:10px;border-radius:50%;display:inline-block}.box{width:14px;height:10px;display:inline-block}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}.k{background:var(--card);border-radius:8px;padding:10px 12px}.k div:first-child{font-size:13px;color:var(--mute)}.k div:last-child{font-size:22px;font-weight:500;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
+.try{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}.try ul{margin:0;padding-left:20px}.try li{margin:4px 0;max-width:75ch}
+.scroll{overflow-x:auto}nav.scroll{display:flex;gap:6px;padding:10px 0;white-space:nowrap}nav a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:8px 12px;border-radius:999px;background:var(--card)}nav a:hover{background:var(--panel)}
+@media(min-width:900px){.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}#probe{position:absolute;visibility:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<span id="probe"></span>
+
+<header class="band" style="padding-bottom:12px">
+<div class="wrap">
+<h1>Time series playground</h1>
+<p class="mute" style="font-size:17px">Move the sliders and switch the buttons: every chart redraws at once, so you can see what each idea does to a series instead of reading about it.</p>
+</div>
+</header>
+<div class="top" style="padding-inline:max(5vw,16px)"><nav class="scroll wrap" aria-label="Sections">
+<a href="#pipe">Additive vs multiplicative</a><a href="#decomp">Decomposition</a><a href="#dial">In between</a><a href="#log">Log transform</a><a href="#lags">Lags</a><a href="#memory">Memory</a><a href="#pattern">Memory vs pattern</a><a href="#gaps">Missing values</a><a href="#stat">Stationary or not</a><a href="#meanvar">Mean and variance</a><a href="#variance">Constant variance</a><a href="#transform">Transformations</a><a href="#forecast">Patterns and forecasts</a><a href="#gallery">Process gallery</a><a href="#airline">Airline ACF and tests</a><a href="#models">Model map</a>
+</nav></div>
+
+<section class="band" id="pipe"><div class="wrap">
+<h2>Additive swings keep their size; multiplicative swings grow with the level</h2>
+<p>Both charts share the same trend and start with the same seasonal strength. The only difference is how the seasonal part is combined with the trend: added as a fixed amount, or multiplied as a fixed percentage.</p>
+<div class="panel">
+<div class="row"><label for="pf-sl">Trend slope (units per month)</label><input type="range" id="pf-sl" min="0" max="6" step="0.5" value="3"><output id="pf-slv"></output></div>
+<div class="row"><label for="pf-st">Seasonal strength at start</label><input type="range" id="pf-st" min="0" max="40" step="1" value="20"><output id="pf-stv"></output></div>
+</div>
+<div class="lg"><span><i class="sw" style="border-color:var(--ink)"></i>Series</span><span><i class="sw" style="border-color:var(--steel);border-top-style:dashed"></i>Trend</span><span><i class="box" style="background:color-mix(in srgb,var(--red) 22%,transparent)"></i>Range the seasonal effect can reach</span><span>Simulated data</span></div>
+<div class="two">
+<div><h3>Additive: y = T + S</h3><div class="cv" style="height:280px"><canvas id="pf-ca" role="img" aria-label="Additive series with a seasonal band of constant width"></canvas></div>
+<div class="cards"><div class="k"><div>Seasonal swing, year 1</div><div id="pf-a1"></div></div><div class="k"><div>Seasonal swing, year 8</div><div id="pf-a8"></div></div></div></div>
+<div><h3>Multiplicative: y = T × S</h3><div class="cv" style="height:280px"><canvas id="pf-cm" role="img" aria-label="Multiplicative series with a seasonal band that widens over time"></canvas></div>
+<div class="cards"><div class="k"><div>Seasonal swing, year 1</div><div id="pf-m1"></div></div><div class="k"><div>Seasonal swing, year 8</div><div id="pf-m8"></div></div></div></div>
+</div>
+<div class="try"><h3>Try this</h3><ul>
+<li>Set the slope to 0. The two charts become identical: a percentage of a constant level is a constant.</li>
+<li>Raise the slope to 6. The multiplicative band widens dramatically, the additive one doesn't change.</li>
+<li>Which shape, pipe or funnel, does the airline passengers series in chapter 4 have?</li>
+</ul></div>
+</div></section>
+
+<section class="band chap"><div class="wrap"><h2>Chapter 1: Building a series from its parts</h2><p>Trend, seasonality and noise, and the two ways of combining them.</p></div></section>
+
+<section class="band" id="decomp"><div class="wrap">
+<h2>Every series here is a trend, a seasonal wave and noise, put together</h2>
+<p>The top chart is what you'd observe. The three charts below it are the components. Change one component and watch both its own panel and the observed series react. Methods like <code>seasonal_decompose</code> and STL work in the opposite direction: they only see the top chart and try to recover the three below.</p>
+<div class="panel">
+<div class="row"><div class="seg" id="dc-mode"></div><strong id="dc-eq"></strong><button type="button" id="dc-rs">New random noise</button></div>
+<div class="row"><span class="chk"><input type="checkbox" id="dc-ont" checked><label for="dc-ont">Trend</label></span><span class="chk"><input type="checkbox" id="dc-ons" checked><label for="dc-ons">Seasonality</label></span><span class="chk"><input type="checkbox" id="dc-onn" checked><label for="dc-onn">Noise</label></span></div>
+<div class="row"><label for="dc-t0">Trend start level</label><input type="range" id="dc-t0" min="20" max="100" step="5" value="50"><output id="dc-t0v"></output></div>
+<div class="row"><label for="dc-sl">Trend slope</label><input type="range" id="dc-sl" min="0" max="5" step="0.5" value="2"><output id="dc-slv"></output></div>
+<div class="row"><label for="dc-am" id="dc-amL">Seasonal amplitude</label><input type="range" id="dc-am" min="0" max="50" step="1" value="20"><output id="dc-amv"></output></div>
+<div class="row"><label for="dc-pe">Season length (months)</label><input type="range" id="dc-pe" min="4" max="24" step="1" value="12"><output id="dc-pev"></output></div>
+<div class="row"><label for="dc-ph">Phase shift (months)</label><input type="range" id="dc-ph" min="0" max="12" step="1" value="0"><output id="dc-phv"></output></div>
+<div class="row"><label for="dc-no" id="dc-noL">Noise level</label><input type="range" id="dc-no" min="0" max="15" step="1" value="4"><output id="dc-nov"></output></div>
+</div>
+<div class="lab">Observed series y(t) with its trend (dashed). Simulated data.</div>
+<div class="cv"><canvas id="dc-co" role="img" aria-label="Observed series built from the components"></canvas></div>
+<div class="lab">Trend component</div><div class="cv" style="height:120px"><canvas id="dc-cT" role="img" aria-label="Trend component"></canvas></div>
+<div class="lab" id="dc-sL">Seasonal component</div><div class="cv" style="height:120px"><canvas id="dc-cS" role="img" aria-label="Seasonal component"></canvas></div>
+<div class="lab" id="dc-nL">Noise component</div><div class="cv" style="height:120px"><canvas id="dc-cN" role="img" aria-label="Noise component"></canvas></div>
+<div class="try"><h3>Try this</h3><ul>
+<li>Untick seasonality and noise: the observed series becomes the pure trend.</li>
+<li>Keep the settings and switch between additive and multiplicative. The seasonal panel changes meaning: ±20 units versus ±20% of the trend.</li>
+<li>Raise the noise in multiplicative mode: the late part gets noisier than the early part. In additive mode the noise looks the same everywhere.</li>
+<li>Change the season length to 4 or 6. The <code>period</code> you give <code>seasonal_decompose</code> must match it.</li>
+</ul></div>
+</div></section>
+
+<section class="band" id="dial"><div class="wrap">
+<h2>Most real series sit somewhere between additive and multiplicative</h2>
+<p>Here the seasonal amplitude is <code>A₀ × (level ÷ starting level)^k</code>. The dial k moves the series continuously from additive (k = 0) to multiplicative (k = 1) and beyond. In-between cases are what a Box-Cox transform with λ between 0 and 1 is designed for.</p>
+<div class="panel">
+<div class="row"><label for="dl-k">How strongly the swing follows the level (k)</label><input type="range" id="dl-k" min="0" max="1.5" step="0.05" value="0.5"><output id="dl-kv"></output></div>
+<div class="row"><label for="dl-sl">Trend slope</label><input type="range" id="dl-sl" min="1" max="6" step="0.5" value="4"><output id="dl-slv"></output></div>
+</div>
+<p><strong id="dl-lab"></strong></p>
+<div class="cards"><div class="k"><div>Trend level, year 1 / year 8</div><div id="dl-lv"></div></div><div class="k"><div>Seasonal swing, year 1</div><div id="dl-s1"></div></div><div class="k"><div>Seasonal swing, year 8</div><div id="dl-s8"></div></div><div class="k"><div>Swing grows by</div><div id="dl-gr"></div></div></div>
+<div class="cv" style="height:280px"><canvas id="dl-c" role="img" aria-label="Series whose seasonal swing depends on the level through an adjustable exponent"></canvas></div>
+<p class="small">Simulated data. Dashed: trend. Shaded: range of the seasonal effect.</p>
+<div class="try"><h3>Try this</h3><ul>
+<li>Compare k = 0, 0.5 and 1 with the same slope. How many times larger is the swing in year 8 each time?</li>
+<li>The airline swing grew about 5 times while its level grew about 3.8 times. Which k describes it best?</li>
+</ul></div>
+</div></section>
+
+<section class="band" id="log"><div class="wrap">
+<h2>Taking the log turns a funnel into a pipe</h2>
+<p>The log turns products into sums: <code>log(T × S) = log T + log S</code>. A multiplicative series becomes additive, exponential growth becomes a straight line, and the seasonal band gets a constant width.</p>
+<div class="panel">
+<div class="row"><div class="seg" id="lg-mode"></div></div>
+<div class="row"><label for="lg-g">Growth per month</label><input type="range" id="lg-g" min="0" max="5" step="0.5" value="3"><output id="lg-gv"></output></div>
+</div>
+<div class="cards"><div class="k"><div>Swing within year 1</div><div id="lg-w1"></div></div><div class="k"><div>Swing within year 6</div><div id="lg-w6"></div></div></div>
+<div class="cv" style="height:280px"><canvas id="lg-c" role="img" aria-label="Multiplicative series on the original or the log scale"></canvas></div>
+<p class="small">Simulated data. Shaded: seasonal envelope, from trend × 0.75 to trend × 1.25. On the log scale a difference of d means a ratio of e^d: 0.34 log units means the peak is about 40% above the low.</p>
+<div class="try"><h3>Try this</h3><ul>
+<li>Switch scales at 3% growth and compare the two swing cards.</li>
+<li>Set growth to 0%: both scales look alike, because the level doesn't change.</li>
+</ul></div>
+</div></section>
+
+<section class="band chap"><div class="wrap"><h2>Chapter 2: Dependence and lags</h2><p>Why today's value carries information about tomorrow, and how to use it.</p></div></section>
+
+<section class="band" id="lags"><div class="wrap">
+<h2>A lag is the same series, shifted down by k rows</h2>
+<p>Lag k holds the value from k months earlier. The first k cells of a lag column are empty because the data doesn't go back further. Red cells follow one month's value diagonally through the lag columns. Data: monthly airline passengers in thousands, 1949–1960.</p>
+<div class="panel">
+<div class="row"><span class="mute">Columns</span><div class="seg" id="lt-cols"></div></div>
+<div class="row"><label for="lt-yr">Start the table in</label><select id="lt-yr"></select></div>
+</div>
+<div class="scroll"><table id="lt-tab" style="border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px;min-width:520px"></table></div>
+<p class="lab">Correlation of y with each lag, over all 144 months</p>
+<div class="seg" id="lt-cor"></div>
+<p class="small" style="margin-top:8px">In code: <code>df["lag_12"] = y.shift(12)</code>, <code>y.diff(1)</code>, <code>y.diff(12)</code>, <code>y.autocorr(12)</code>.</p>
+<div class="try"><h3>Try this</h3><ul>
+<li>Why are all the correlations of the raw series so high? (Hint: the trend.)</li>
+<li>Look at <em>y − lag 12</em>: what do its mostly positive values tell you?</li>
+</ul></div>
+</div></section>
+
+<section class="band" id="memory"><div class="wrap">
+<h2>Dependence lives in the order of the data, not in the values</h2>
+<p>Daily sales around €1000. "Memory" says how much of yesterday's deviation carries over into today. The scatter plot puts each day against the day before, and the bars show the autocorrelation at each lag.</p>
+<div class="panel">
+<div class="row"><label for="ms-ph">Memory (share of yesterday kept)</label><input type="range" id="ms-ph" min="0" max="0.95" step="0.05" value="0.7"><output id="ms-phv"></output></div>
+<div class="row"><label for="ms-wk">Weekly pattern strength</label><input type="range" id="ms-wk" min="0" max="1.5" step="0.1" value="0"><output id="ms-wkv"></output></div>
+<div class="row"><button type="button" id="ms-sh" aria-pressed="false">Shuffle the order of days</button><span class="small">Shuffling keeps the same numbers but destroys their order.</span></div>
+</div>
+<div class="cards"><div class="k"><div>Correlation with yesterday (lag 1)</div><div id="ms-r1"></div></div><div class="k"><div>Correlation with same weekday last week (lag 7)</div><div id="ms-r7"></div></div></div>
+<div class="lab">Daily sales in euros, first 8 weeks (simulated)</div>
+<div class="cv" style="height:200px"><canvas id="ms-cl" role="img" aria-label="Simulated daily sales over eight weeks"></canvas></div>
+<div class="two">
+<div><div class="lab">Today against yesterday</div><div class="cv" style="height:260px"><canvas id="ms-cs" role="img" aria-label="Scatter of each day against the previous day"></canvas></div></div>
+<div><div class="lab">Autocorrelation by lag in days (dashed: range expected from pure chance)</div><div class="cv" style="height:260px"><canvas id="ms-ca" role="img" aria-label="Autocorrelation bars for lags 1 to 14"></canvas></div></div>
+</div>
+<div class="try"><h3>Try this</h3><ul>
+<li>Memory 0: the scatter is a shapeless cloud and every bar stays inside the dashed band.</li>
+<li>Memory 0.95: the series wanders in long waves; knowing yesterday is almost as good as knowing today.</li>
+<li>Weekly pattern about 1: a bar appears at lag 7. Monday now resembles last Monday more than Sunday.</li>
+<li>Press shuffle: same numbers, no dependence.</li>
+</ul></div>
+</div></section>
+
+<section class="band" id="pattern"><div class="wrap">
+<h2>Some series remember yesterday; others follow the calendar</h2>
+<p>A: daily temperature, strong memory and no weekly pattern. B: an office-lunch restaurant, a strong weekday pattern and little memory. The error cards compare the two simple forecasts "same as yesterday" and "same weekday last week" over the whole series.</p>
+<div class="panel"><div class="row"><button type="button" id="mp-rm" aria-pressed="false">Remove the weekday pattern</button><span class="small">Subtracts each weekday's average from every day, then re-centers. Simulated data.</span></div></div>
+<div class="two">
+<div><h3>A: Daily temperature (°C)</h3>
+<div class="lab">First 6 weeks</div><div class="cv" style="height:170px"><canvas id="mp-al" role="img" aria-label="Temperature series"></canvas></div>
+<div class="lab">Today against yesterday</div><div class="cv" style="height:200px"><canvas id="mp-as" role="img" aria-label="Temperature lag scatter"></canvas></div>
+<div class="lab">Autocorrelation by lag in days</div><div class="cv" style="height:180px"><canvas id="mp-aa" role="img" aria-label="Temperature autocorrelation"></canvas></div>
+<div class="cards"><div class="k"><div>Lag 1</div><div id="mp-ar1"></div></div><div class="k"><div>Lag 7</div><div id="mp-ar7"></div></div><div class="k"><div>Error: yesterday</div><div id="mp-am1"></div></div><div class="k"><div>Error: last week</div><div id="mp-am7"></div></div></div></div>
+<div><h3>B: Restaurant guests per day</h3>
+<div class="lab">First 6 weeks (weeks start on Monday)</div><div class="cv" style="height:170px"><canvas id="mp-bl" role="img" aria-label="Guest series"></canvas></div>
+<div class="lab">Today against yesterday</div><div class="cv" style="height:200px"><canvas id="mp-bs" role="img" aria-label="Guest lag scatter"></canvas></div>
+<div class="lab">Autocorrelation by lag in days</div><div class="cv" style="height:180px"><canvas id="mp-ba" role="img" aria-label="Guest autocorrelation"></canvas></div>
+<div class="cards"><div class="k"><div>Lag 1</div><div id="mp-br1"></div></div><div class="k"><div>Lag 7</div><div id="mp-br7"></div></div><div class="k"><div>Error: yesterday</div><div id="mp-bm1"></div></div><div class="k"><div>Error: last week</div><div id="mp-bm7"></div></div></div></div>
+</div>
+<div class="try"><h3>Try this</h3><ul>
+<li>Which simple forecast wins for A, and which for B? Why?</li>
+<li>Remove the weekday pattern. What happens to B's lag-7 bar, and what happens to A?</li>
+</ul></div>
+</div></section>
+
+<section class="band" id="gaps"><div class="wrap">
+<h2>Fill a gap the way the series depends on itself</h2>
+<p>A stretch of values is hidden and filled four ways. The cards average the error over every possible gap position, so one lucky gap can't mislead you. Memory favours the neighbours of the gap; a pattern favours the same weekday in other weeks.</p>
+<div class="panel">
+<div class="row"><div class="seg" id="gp-ser"></div><button type="button" id="gp-ng">Show another gap</button></div>
+<div class="row"><label for="gp-gl">Gap length</label><input type="range" id="gp-gl" min="1" max="10" step="1" value="3"><output id="gp-glv"></output></div>
+</div>
+<div class="lg"><span><i class="sw" style="border-color:var(--ink);border-top-width:2px"></i>Observed</span><span><i class="dot" style="background:var(--ink)"></i>True hidden values</span><span><i class="sw" style="border-color:var(--steel);border-top-style:dashed"></i>Forward fill</span><span><i class="sw" style="border-color:var(--blue);border-top-style:dotted"></i>Linear interpolation</span><span><i class="sw" style="border-color:color-mix(in srgb,var(--red) 55%,transparent);border-top-style:dashed"></i>Same weekday last week</span><span><i class="sw" style="border-color:var(--red)"></i>Pattern-adjusted interpolation</span><span>Simulated data</span></div>
+<div class="cv" style="height:270px"><canvas id="gp-c" role="img" aria-label="Series with a gap and four filled versions"></canvas></div>
+<div class="lab">Average absolute error over all gap positions of this length (lowest is outlined)</div>
+<div class="cards"><div class="k" id="gp-k0"><div>Forward fill</div><div></div></div><div class="k" id="gp-k1"><div>Linear interpolation</div><div></div></div><div class="k" id="gp-k2"><div>Same weekday last week</div><div></div></div><div class="k" id="gp-k3"><div>Pattern-adjusted interpolation</div><div></div></div></div>
+<p class="small">In pandas: <code>s.ffill()</code>, <code>s.interpolate("time")</code>, <code>s.fillna(s.shift(7))</code>, and for the last one remove the weekday means, interpolate, then add them back.</p>
+<div class="try"><h3>Try this</h3><ul>
+<li>Lengthen the gap for the temperature series: which method suffers most?</li>
+<li>For the restaurant, why does interpolation fail across a weekend?</li>
+</ul></div>
+</div></section>
+
+<section class="band chap"><div class="wrap"><h2>Chapter 3: Stationarity</h2><p>Constant mean, constant variance and the same memory everywhere.</p></div></section>
+
+<section class="band" id="stat"><div class="wrap">
+<h2>One number decides it: how much of each shock is kept</h2>
+<p>Both series use the same random shocks. The left one keeps 60% of yesterday's deviation, so it is pulled back toward its mean: stationary. The right one keeps 100%, so every shock stays forever: a random walk, which has a unit root.</p>
+<div class="panel"><div class="row"><button type="button" id="sv-nd">New random draw</button><span class="small">Simulated data.</span></div></div>
+<div class="lg"><span><i class="sw" style="border-color:var(--ink);border-top-width:2px"></i>Series</span><span><i class="sw" style="border-color:var(--red)"></i>Rolling mean (20 steps)</span><span><i class="box" style="background:color-mix(in srgb,var(--blue) 20%,transparent)"></i>Rolling mean ± 2 rolling std</span><span><i class="sw" style="border-color:var(--steel);border-top-style:dashed"></i>Overall mean</span></div>
+<div class="two">
+<div><h3>Stationary: y = 0.6·y(t−1) + shock</h3><div class="cv" style="height:260px"><canvas id="sv-c1" role="img" aria-label="Stationary AR(1) series"></canvas></div>
+<div class="cards"><div class="k"><div>Mean, 1st / 2nd half</div><div id="sv-sm"></div></div><div class="k"><div>Std, 1st / 2nd half</div><div id="sv-ss"></div></div><div class="k"><div>Correlation, lag 1</div><div id="sv-s1"></div></div><div class="k"><div>Correlation, lag 20</div><div id="sv-s20"></div></div></div></div>
+<div><h3>Not stationary: y = y(t−1) + shock</h3><div class="cv" style="height:260px"><canvas id="sv-c2" role="img" aria-label="Random walk"></canvas></div>
+<div class="cards"><div class="k"><div>Mean, 1st / 2nd half</div><div id="sv-nm"></div></div><div class="k"><div>Std, 1st / 2nd half</div><div id="sv-ns"></div></div><div class="k"><div>Correlation, lag 1</div><div id="sv-n1"></div></div><div class="k"><div>Correlation, lag 20</div><div id="sv-n20"></div></div></div></div>
+</div>
+<div class="try"><h3>Try this</h3><ul>
+<li>Press "New random draw" several times. The left panel always looks alike; the random walk drifts up in some draws and down in others.</li>
+<li>Why is the lag-20 correlation near 0 on the left but high on the right? (0.6²⁰ is almost 0.)</li>
+</ul></div>
+</div></section>
+
+<section class="band" id="meanvar"><div class="wrap">
+<h2>Stationary means a flat band of constant thickness</h2>
+<p>At each month the value is one random draw around its expected value μ<sub>t</sub> (dashed). The shaded band is μ<sub>t</sub> ± 2σ<sub>t</sub>, where about 95% of draws land. Its position is the mean; its thickness is the variance. The light red cloud shows other values that could have happened at the selected month.</p>
+<div class="panel">
+<div class="row"><span class="mute" style="min-width:5em">Mean</span><div class="seg" id="mv-a"></div></div>
+<div class="row"><span class="mute" style="min-width:5em">Variance</span><div class="seg" id="mv-v"></div><button type="button" id="mv-nd">New random draw</button></div>
+<div class="row"><label for="mv-ts">Selected month</label><input type="range" id="mv-ts" min="0" max="131" step="1" value="0"><output id="mv-tv"></output></div>
+<div class="row"><button type="button" id="mv-p1">Jump to Jan 1950</button><button type="button" id="mv-p2">Jump to Jul 1960</button></div>
+</div>
+<p><strong id="mv-vd"></strong></p>
+<div class="cards"><div class="k"><div>Expected value μ_t</div><div id="mv-k1"></div></div><div class="k"><div>This draw y_t</div><div id="mv-k2"></div></div><div class="k"><div>Distance y_t − μ_t</div><div id="mv-k3"></div></div><div class="k"><div>Typical distance σ_t</div><div id="mv-k4"></div></div></div>
+<div class="lg"><span><i class="sw" style="border-color:var(--steel);border-top-style:dashed"></i>Expected value μ_t</span><span><i class="box" style="background:color-mix(in srgb,var(--blue) 18%,transparent)"></i>Band μ_t ± 2σ_t</span><span><i class="dot" style="background:var(--ink)"></i>Observed draws</span><span><i class="dot" style="background:color-mix(in srgb,var(--red) 50%,transparent)"></i>Other possible draws</span><span><i class="sw" style="border-color:var(--red)"></i>Distance of this draw</span><span>Simulated data</span></div>
+<div class="cv" style="height:300px"><canvas id="mv-c1" role="img" aria-label="Expected value, band and random draws"></canvas></div>
+<div class="lab">Distance of every draw from its expected value, with ±2σ_t dashed lines</div>
+<div class="cv" style="height:160px"><canvas id="mv-c2" role="img" aria-label="Distances from the expected value over time"></canvas></div>
+<div class="try"><h3>Try this</h3><ul>
+<li>Constant mean and constant variance: jump between Jan 1950 and Jul 1960. Without the axis you couldn't tell them apart.</li>
+<li>Keep the mean constant and switch on growing variance: the band stays flat but fans out.</li>
+<li>Which fix targets which problem? Log or Box-Cox for growing variance, differencing for a moving mean.</li>
+</ul></div>
+</div></section>
+
+<section class="band" id="variance"><div class="wrap">
+<h2>Constant variance: the size of the noise never changes, whether it's large or small</h2>
+<p>The lower chart measures the spread directly as a rolling standard deviation. Flat means constant variance. It always wobbles a little, because each window is a small sample; what matters is a direction or distinct levels. In the growing case, the spread is measured around the trend, not around one overall mean.</p>
+<div class="panel"><div class="row"><div class="seg" id="va-ty"></div></div><div class="row"><span class="chk"><input type="checkbox" id="va-lg"><label for="va-lg">Apply a log transform</label></span></div></div>
+<p><strong id="va-msg"></strong></p>
+<div class="cards"><div class="k"><div>Std, first quarter</div><div id="va-q1"></div></div><div class="k"><div>Std, last quarter</div><div id="va-q4"></div></div><div class="k"><div>Ratio last / first</div><div id="va-rt"></div></div></div>
+<div class="lab">Series (simulated) with its mean or trend (dashed)</div>
+<div class="cv" style="height:230px"><canvas id="va-c1" role="img" aria-label="Selected series"></canvas></div>
+<div class="lab">Rolling standard deviation (20 steps)</div>
+<div class="cv" style="height:150px"><canvas id="va-c2" role="img" aria-label="Rolling standard deviation"></canvas></div>
+<div class="try"><h3>Try this</h3><ul>
+<li>Growing variance, then tick the log: the rolling std flattens.</li>
+<li>Volatility clustering: calm and stormy spells alternate. Does the log help here? (No: this calls for a GARCH model.)</li>
+</ul></div>
+</div></section>
+
+<section class="band" id="transform"><div class="wrap">
+<h2>Each transformation fixes one specific problem</h2>
+<p>Pick a series and a transformation. If the rolling mean (red) stays flat, the band keeps its width and the autocorrelation bars die out quickly, the result looks stationary. Differencing fixes a moving mean, a seasonal difference fixes a seasonal mean, and the log fixes a spread that grows with the level.</p>
+<div class="panel"><div class="row"><span class="mute" style="min-width:7em">Series</span><div class="seg" id="tf-ser"></div></div><div class="row"><span class="mute" style="min-width:7em">Transformation</span><div class="seg" id="tf-tr"></div></div></div>
+<p><strong id="tf-vd"></strong></p>
+<div class="lg"><span><i class="sw" style="border-color:var(--ink);border-top-width:2px"></i>Series (simulated)</span><span><i class="sw" style="border-color:var(--red)"></i>Rolling mean (12 steps)</span><span><i class="sw" style="border-color:var(--blue);border-top-style:dashed"></i>Rolling mean ± 2 rolling std</span></div>
+<div class="cv" style="height:250px"><canvas id="tf-c" role="img" aria-label="Series with rolling statistics"></canvas></div>
+<div class="lab">Autocorrelation by lag (dashed: range expected from pure chance)</div>
+<div class="cv" style="height:170px"><canvas id="tf-a" role="img" aria-label="Autocorrelation bars"></canvas></div>
+<div class="try"><h3>Try this</h3><ul>
+<li>Random walk: apply a lag-1 difference and watch the slow ACF collapse.</li>
+<li>Seasonal: does a lag-1 difference fix it, or do you need lag 12?</li>
+<li>Growing variance: differencing doesn't help, because the problem is the spread, not the mean.</li>
+</ul></div>
+</div></section>
+
+<section class="band" id="forecast"><div class="wrap">
+<h2>Stationary data can have patterns; they help in the short run and fade back to the mean</h2>
+<p>All five series have mean 300 and the same spread, so all are stationary. What differs is the pattern inside the band. The forecast starts from the selected month and shows how long the pattern keeps carrying information.</p>
+<div class="panel">
+<div class="row"><div class="seg" id="fc-ty"></div><button type="button" id="fc-nd">New random draw</button></div>
+<div class="row"><label for="fc-fo">Forecast from</label><input type="range" id="fc-fo" min="12" max="107" step="1" value="60"><output id="fc-fov"></output></div>
+</div>
+<p><strong id="fc-eq"></strong><br><span class="mute" id="fc-ds"></span></p>
+<div class="cards"><div class="k"><div>Mean, 1st / 2nd half</div><div id="fc-k1"></div></div><div class="k"><div>Std, 1st / 2nd half</div><div id="fc-k2"></div></div><div class="k"><div>Forecast 1 month ahead</div><div id="fc-k3"></div></div><div class="k"><div>Forecast 12 months ahead</div><div id="fc-k4"></div></div></div>
+<div class="lg"><span><i class="sw" style="border-color:var(--ink);border-top-width:2px"></i>Series (simulated)</span><span><i class="sw" style="border-color:var(--steel);border-top-style:dashed"></i>Mean 300</span><span><i class="box" style="background:color-mix(in srgb,var(--blue) 16%,transparent)"></i>Mean ± 2σ</span><span><i class="sw" style="border-color:var(--red);border-top-style:dashed"></i>Forecast</span><span><i class="box" style="background:color-mix(in srgb,var(--red) 18%,transparent)"></i>95% forecast range</span></div>
+<div class="cv" style="height:300px"><canvas id="fc-c1" role="img" aria-label="Stationary series with a forecast"></canvas></div>
+<div class="lab">Autocorrelation by lag</div>
+<div class="cv" style="height:160px"><canvas id="fc-c2" role="img" aria-label="Autocorrelation bars"></canvas></div>
+<div class="try"><h3>Try this</h3><ul>
+<li>White noise: the forecast is the mean from the first step. Nothing can be learned from the past.</li>
+<li>Irregular cycles: the ACF is a fading wave with a period of about 11 months. Positive at short lags, near 0 around lag 3, negative around lags 5–6.</li>
+<li>Move "Forecast from": the 1-month forecast depends on where you start, the 12-month one hardly does.</li>
+</ul></div>
+</div></section>
+
+<section class="band" id="gallery"><div class="wrap">
+<h2>A gallery of stationary and non-stationary processes</h2>
+<p>White noise is only one kind of stationary series. Each card shows a simulated example; for the non-stationary ones, the note says how to make them stationary. Each sparkline is scaled to its own box, so compare shapes, not sizes.</p>
+<div class="panel"><div class="row"><button type="button" id="ga-nd">New random draw</button><span class="small">Dashed: long-run mean (stationary) or starting level (non-stationary).</span></div></div>
+<h3 style="margin-top:8px">Stationary</h3>
+<div id="ga-s" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px"></div>
+<h3 style="margin-top:22px">Not stationary</h3>
+<div id="ga-n" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px"></div>
+</div></section>
+
+<section class="band chap"><div class="wrap"><h2>Chapter 4: Real data and choosing a model</h2><p>The airline passengers series step by step, and a map of model families.</p></div></section>
+
+<section class="band" id="airline"><div class="wrap">
+<h2>Log, a lag-1 difference and a lag-12 difference make the airline series stationary</h2>
+<p>Monthly airline passengers, 1949–1960. Each button applies one more transformation. The ACF bars and the two tests show what's left. ADF: a small p-value means stationary. KPSS: a small p-value means not stationary.</p>
+<div class="panel"><div class="row"><div class="seg" id="ac-sel"></div></div></div>
+<p><strong id="ac-info"></strong></p>
+<div class="cards"><div class="k"><div>ADF statistic, p-value</div><div id="ac-adf"></div></div><div class="k"><div>KPSS statistic, p-value</div><div id="ac-kpss"></div></div><div class="k"><div>Both tests together</div><div id="ac-vd" style="font-size:18px"></div></div></div>
+<div class="lab" id="ac-sl"></div>
+<div class="cv" style="height:170px"><canvas id="ac-c1" role="img" aria-label="The selected airline series"></canvas></div>
+<div class="lg"><span><i class="box" style="background:var(--blue)"></i>Outside the band</span><span><i class="box" style="background:color-mix(in srgb,var(--steel) 45%,transparent)"></i>Inside the band</span><span><i class="box" style="background:var(--red)"></i>Seasonal lags 12, 24, 36</span><span><i class="sw" style="border-color:var(--steel);border-top-style:dashed"></i>±1.96/√n</span></div>
+<div class="cv" style="height:280px"><canvas id="ac-c2" role="img" aria-label="Autocorrelation at lags 1 to 36"></canvas></div>
+<p class="small">Tests computed with statsmodels (<code>adfuller</code> with AIC lag choice, <code>kpss</code> with automatic lags, both with a constant). KPSS reports p-values only between 0.01 and 0.10. <code>plot_acf</code> draws a band that widens with the lag, so it is a little wider than the fixed band here.</p>
+<div class="try"><h3>Try this</h3><ul>
+<li>Which button removes the trend, and which removes the seasonality?</li>
+<li>Why does log(y) look almost the same as y in the ACF?</li>
+<li>After all three steps, bars remain at lags 1 and 12. Which SARIMA terms model them?</li>
+</ul></div>
+</div></section>
+
+<section class="band" id="models"><div class="wrap">
+<h2>Pick the model family by what the series needs</h2>
+<p>Models in the first column expect stationary input. Those in the second build the fix (differencing, trend and seasonal components) into the model. Machine learning models depend on how you build the features.</p>
+<div id="mm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px"></div>
+<p class="small" style="margin-top:12px">Nested: AR, MA ⊂ ARMA ⊂ ARIMA ⊂ SARIMA ⊂ SARIMAX, and SES ⊂ Holt ⊂ Holt-Winters ⊂ ETS. Equivalent: naive = ARIMA(0,1,0), simple exponential smoothing = ARIMA(0,1,1), seasonal naive = SARIMA(0,0,0)(0,1,0)m.</p>
+</div></section>
+
+<footer class="band chap"><div class="wrap"><p class="small" style="margin:0">All series are simulated except the airline passengers (monthly, 1949–1960). The charts use Chart.js.</p></div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const probe=$('probe');
+let K={};
+const col=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
+const al=(c,a)=>{const m=c.match(/[\d.]+/g);return `rgba(${m[0]},${m[1]},${m[2]},${a})`};
+const readK=()=>{K={ink:col('--ink'),mute:col('--mute'),grid:col('--grid'),red:col('--red'),blue:col('--blue'),steel:col('--steel'),bg:col('--bg')}};
+readK();
+const draws=[];
+const ok=typeof Chart!=='undefined';
+if(ok){Chart.defaults.font.family='Inter, system-ui, sans-serif';Chart.defaults.font.size=12}
+function mk(id,cfg){const o=cfg.options||(cfg.options={});o.responsive=true;o.maintainAspectRatio=false;o.animation=false;o.plugins=Object.assign({legend:{display:false},tooltip:{enabled:false}},o.plugins||{});return new Chart($(id),cfg)}
+function up(c){for(const s of Object.values(c.options.scales||{})){if(s.ticks)s.ticks.color=K.mute;if(s.grid&&s.grid.display!==false)s.grid.color=K.grid;if(s.title)s.title.color=K.mute;if(s.border)s.border.color=K.grid}c.update('none')}
+function norm(sd,n){let s=((sd*7919+12345)%2147483646)+1;const r=()=>{s=(s*16807)%2147483647;return s/2147483647};for(let k=0;k<8;k++)r();const z=[];for(let i=0;i<n;i++){const u=r()||1e-9,v=r();z.push(Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v))}return z}
+function perm(sd,n){let s=((sd*48271+7)%2147483646)+1;const r=()=>{s=(s*16807)%2147483647;return s/2147483647};const p=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(r()*(i+1));[p[i],p[j]]=[p[j],p[i]]}return p}
+const mean=a=>a.reduce((p,q)=>p+q,0)/a.length;
+const sdv=a=>{const m=mean(a);return Math.sqrt(a.reduce((p,q)=>p+(q-m)**2,0)/a.length)};
+function acf(v,L){const n=v.length,m=mean(v),d=v.reduce((p,q)=>p+(q-m)**2,0)||1,o=[];for(let k=1;k<=L;k++){let q=0;for(let t=k;t<n;t++)q+=(v[t]-m)*(v[t-k]-m);o.push(q/d)}return o}
+function seg(id,items,get,set){const el=$(id);const r=()=>{el.innerHTML=items.map(([k,t])=>`<button type="button" data-k="${k}" aria-pressed="${k===get()}">${t}</button>`).join('')};el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;set(b.dataset.k);r()});r();return r}
+const on=(ids,f,ev='input')=>ids.forEach(i=>$(i).addEventListener(ev,f));
+const sec=(name,f)=>{try{f()}catch(e){console.error('Section '+name+' failed',e)}};
+const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const Y=[112,118,132,129,121,135,148,148,136,119,104,118,115,126,141,135,125,149,170,170,158,133,114,140,145,150,178,163,172,178,199,199,184,162,146,166,171,180,193,181,183,218,230,242,209,191,172,194,196,196,236,235,229,243,264,272,237,211,180,201,204,188,235,227,234,264,302,293,259,229,203,229,242,233,267,269,270,315,364,347,312,274,237,278,284,277,317,313,318,374,413,405,355,306,271,306,315,301,356,348,355,422,465,467,404,347,305,336,340,318,362,348,363,435,491,505,404,359,310,337,360,342,406,396,420,472,548,559,463,407,362,405,417,391,419,461,472,535,622,606,508,461,390,432];
+const yrLab=(N,s=1)=>[...Array(N)].map((_,i)=>i%12===0?'Y'+(i/12+s):'');
+const cx=()=>({grid:{display:false},ticks:{autoSkip:false,maxRotation:0}});
+const sw=a=>Math.max(...a)-Math.min(...a);
+const bandSets=()=>[{data:[],borderColor:'transparent',pointRadius:0,fill:false},{data:[],borderColor:'transparent',pointRadius:0,fill:'-1'}];
+
+if(ok){
+
+sec('pipe',()=>{
+const N=96,labs=yrLab(N);
+const mc=id=>mk(id,{type:'line',data:{labels:labs,datasets:[...bandSets(),{data:[],borderDash:[5,4],borderWidth:1.5,pointRadius:0},{data:[],borderWidth:2,pointRadius:0,tension:.2}]},options:{scales:{x:cx(),y:{min:0}}}});
+const ca=mc('pf-ca'),cm=mc('pf-cm');
+function draw(){
+const sl=+$('pf-sl').value,a=+$('pf-st').value/100;
+$('pf-slv').textContent=sl.toFixed(1);$('pf-stv').textContent=Math.round(a*100)+'%';
+const T=[],Al=[],Ah=[],Ay=[],Ml=[],Mh=[],My=[],eA=[],eM=[];
+for(let t=0;t<N;t++){const tr=50+sl*t,w=Math.sin(2*Math.PI*t/12),amp=a*50;T.push(tr);Al.push(tr-amp);Ah.push(tr+amp);Ay.push(+(tr+amp*w).toFixed(2));eA.push(amp*w);Ml.push(+(tr*(1-a)).toFixed(2));Mh.push(+(tr*(1+a)).toFixed(2));My.push(+(tr*(1+a*w)).toFixed(2));eM.push(tr*a*w)}
+const top=Math.max(50,Math.ceil(Math.max(...Mh,...Ah)/50)*50);
+[[ca,Al,Ah,Ay],[cm,Ml,Mh,My]].forEach(([c,lo,hi,y])=>{const d=c.data.datasets;d[0].data=lo;d[1].data=hi;d[1].backgroundColor=al(K.red,.18);d[2].data=T;d[2].borderColor=K.steel;d[3].data=y;d[3].borderColor=K.ink;c.options.scales.y.max=top;up(c)});
+const f=v=>Math.round(v)+' units';
+$('pf-a1').textContent=f(sw(eA.slice(0,12)));$('pf-a8').textContent=f(sw(eA.slice(84)));$('pf-m1').textContent=f(sw(eM.slice(0,12)));$('pf-m8').textContent=f(sw(eM.slice(84)));
+}
+on(['pf-sl','pf-st'],draw);draws.push(draw);draw();
+});
+
+sec('decomp',()=>{
+const N=96;let seed=11,mode='A',z=norm(seed,N);const labs=yrLab(N);
+const ds=(w,d)=>({data:[],borderWidth:w,pointRadius:0,tension:.2,borderDash:d||[]});
+const sc=x=>({x:{...cx(),ticks:{autoSkip:false,maxRotation:0,display:x}},y:{ticks:{maxTicksLimit:5}}});
+const co=mk('dc-co',{type:'line',data:{labels:labs,datasets:[ds(2),ds(1.5,[5,4])]},options:{scales:sc(true)}});co.options.scales.y.beginAtZero=true;
+const ct=mk('dc-cT',{type:'line',data:{labels:labs,datasets:[ds(2)]},options:{scales:sc(false)}});
+const cs=mk('dc-cS',{type:'line',data:{labels:labs,datasets:[ds(2)]},options:{scales:sc(false)}});
+const cn=mk('dc-cN',{type:'line',data:{labels:labs,datasets:[ds(1.5)]},options:{scales:sc(false)}});
+seg('dc-mode',[['A','Additive'],['M','Multiplicative']],()=>mode,k=>{mode=k;draw()});
+function draw(){
+const g=i=>+$(i).value,t0=g('dc-t0'),sl=g('dc-sl'),am=g('dc-am'),pe=g('dc-pe'),ph=g('dc-ph'),no=g('dc-no'),A=mode==='A';
+const oT=$('dc-ont').checked,oS=$('dc-ons').checked,oN=$('dc-onn').checked;
+$('dc-t0v').textContent=t0;$('dc-slv').textContent=sl.toFixed(1);$('dc-pev').textContent=pe;$('dc-phv').textContent=ph;
+$('dc-amv').textContent=A?'±'+am:'±'+am+'%';$('dc-nov').textContent=A?no:no+'%';
+$('dc-amL').textContent=A?'Seasonal amplitude (units)':'Seasonal amplitude (% of trend)';$('dc-noL').textContent=A?'Noise level (units)':'Noise level (% of level)';
+$('dc-eq').textContent=A?'y = T + S + R':'y = T × S × R';
+$('dc-sL').textContent=A?'Seasonal component (units, centred on 0)':'Seasonal component (factor, centred on 1)';
+$('dc-nL').textContent=A?'Noise component (units, centred on 0)':'Noise component (factor, centred on 1)';
+const T=[],S=[],R=[],Yv=[];
+for(let t=0;t<N;t++){const tr=oT?t0+sl*t:t0,w=Math.sin(2*Math.PI*(t-ph)/pe);const s=oS?(A?am*w:1+am/100*w):(A?0:1);const r=oN?(A?no*z[t]:1+no/100*z[t]):(A?0:1);T.push(+tr.toFixed(2));S.push(+s.toFixed(3));R.push(+r.toFixed(3));Yv.push(+(A?tr+s+r:tr*s*r).toFixed(2))}
+co.data.datasets[0].data=Yv;co.data.datasets[0].borderColor=K.ink;co.data.datasets[1].data=T;co.data.datasets[1].borderColor=K.steel;up(co);
+ct.data.datasets[0].data=T;ct.data.datasets[0].borderColor=K.steel;ct.options.scales.y.min=0;ct.options.scales.y.max=600;up(ct);
+cs.data.datasets[0].data=S;cs.data.datasets[0].borderColor=K.red;cs.options.scales.y.min=A?-60:.4;cs.options.scales.y.max=A?60:1.6;up(cs);
+cn.data.datasets[0].data=R;cn.data.datasets[0].borderColor=K.blue;cn.options.scales.y.min=A?-50:.4;cn.options.scales.y.max=A?50:1.6;up(cn);
+}
+on(['dc-t0','dc-sl','dc-am','dc-pe','dc-ph','dc-no','dc-ont','dc-ons','dc-onn'],draw);
+$('dc-rs').onclick=()=>{seed++;z=norm(seed,N);draw()};
+draws.push(draw);draw();
+});
+
+sec('dial',()=>{
+const N=96,T0=50,A0=15;
+const c=mk('dl-c',{type:'line',data:{labels:yrLab(N),datasets:[...bandSets(),{data:[],borderDash:[5,4],borderWidth:1.5,pointRadius:0},{data:[],borderWidth:2,pointRadius:0,tension:.2}]},options:{scales:{x:cx(),y:{min:0}}}});
+function draw(){
+const k=+$('dl-k').value,sl=+$('dl-sl').value;
+$('dl-kv').textContent=k.toFixed(2);$('dl-slv').textContent=sl.toFixed(1);
+$('dl-lab').textContent=k===0?'Additive: fixed swing':(Math.abs(k-1)<1e-9?'Multiplicative: swing proportional to the level':(k<1?'Partial: the swing grows, but more slowly than the level':'The swing grows faster than the level'));
+const T=[],lo=[],hi=[],y=[],a=[];
+for(let t=0;t<N;t++){const tr=T0+sl*t,amp=A0*Math.pow(tr/T0,k),w=Math.sin(2*Math.PI*t/12);T.push(tr);lo.push(+(tr-amp).toFixed(1));hi.push(+(tr+amp).toFixed(1));y.push(+(tr+amp*w).toFixed(1));a.push(amp)}
+const d=c.data.datasets;d[0].data=lo;d[1].data=hi;d[1].backgroundColor=al(K.red,.18);d[2].data=T;d[2].borderColor=K.steel;d[3].data=y;d[3].borderColor=K.ink;
+c.options.scales.y.max=Math.ceil(Math.max(...hi)/50)*50;up(c);
+$('dl-lv').textContent=Math.round(T[5])+' / '+Math.round(T[N-6]);
+$('dl-s1').textContent=Math.round(2*a[5])+' units';$('dl-s8').textContent=Math.round(2*a[N-6])+' units';
+$('dl-gr').textContent=(a[N-6]/a[5]).toFixed(1)+'×';
+}
+on(['dl-k','dl-sl'],draw);draws.push(draw);draw();
+});
+
+sec('log',()=>{
+const N=72;let lg=false;
+const c=mk('lg-c',{type:'line',data:{labels:yrLab(N),datasets:[...bandSets(),{data:[],borderWidth:2,pointRadius:0,tension:.25}]},options:{scales:{x:cx(),y:{title:{display:true,text:'y',font:{size:12}}}}}});
+seg('lg-mode',[['raw','Original scale'],['log','Log scale']],()=>lg?'log':'raw',k=>{lg=k==='log';draw()});
+function draw(){
+const g=+$('lg-g').value;$('lg-gv').textContent=g.toFixed(1)+'%';
+const f=v=>lg?Math.log(v):v,lo=[],hi=[],y=[];
+for(let t=0;t<N;t++){const T=50*Math.pow(1+g/100,t);lo.push(+f(T*.75).toFixed(3));hi.push(+f(T*1.25).toFixed(3));y.push(+f(T*(1+.25*Math.sin(2*Math.PI*t/12))).toFixed(3))}
+const d=c.data.datasets;d[0].data=lo;d[1].data=hi;d[1].backgroundColor=al(K.red,.18);d[2].data=y;d[2].borderColor=K.ink;
+c.options.scales.y.title.text=lg?'log(y)':'y';up(c);
+const s=k=>sw(y.slice(k*12,k*12+12));const fm=v=>lg?v.toFixed(2)+' log units':Math.round(v)+' units';
+$('lg-w1').textContent=fm(s(0));$('lg-w6').textContent=fm(s(5));
+}
+on(['lg-g'],draw);draws.push(draw);draw();
+});
+
+sec('lags',()=>{
+const OPTS=[['1','Lag 1'],['2','Lag 2'],['3','Lag 3'],['6','Lag 6'],['12','Lag 12'],['24','Lag 24'],['d1','y − lag 1'],['d12','y − lag 12']];
+const sel=new Set(['1','2','3','12','d1','d12']);
+const el=$('lt-cols');
+const rb=()=>{el.innerHTML=OPTS.map(([k,t])=>`<button type="button" data-k="${k}" aria-pressed="${sel.has(k)}">${t}</button>`).join('')};
+el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;sel.has(k)?sel.delete(k):sel.add(k);rb();draw()});rb();
+$('lt-yr').innerHTML=[...Array(11)].map((_,i)=>`<option value="${1949+i}">${1949+i}</option>`).join('');
+const ml=i=>MN[i%12]+' '+(1949+Math.floor(i/12));
+const corr=(a,b)=>{const ma=mean(a),mb=mean(b);let s=0,x=0,y=0;for(let i=0;i<a.length;i++){s+=(a[i]-ma)*(b[i]-mb);x+=(a[i]-ma)**2;y+=(b[i]-mb)**2}return s/Math.sqrt(x*y)};
+function draw(){
+const st=12*(+$('lt-yr').value-1949),rows=[...Array(16)].map((_,j)=>st+j).filter(i=>i<144);
+const cols=OPTS.filter(([k])=>sel.has(k));
+const th='padding:8px 10px;text-align:end;border-bottom:1px solid var(--line);white-space:nowrap';
+const hi='background:color-mix(in srgb,var(--red) 22%,transparent);font-weight:500';
+let h=`<thead><tr><th style="${th};text-align:start">Month</th><th style="${th}">y</th>${cols.map(([,t])=>`<th style="${th}">${t}</th>`).join('')}</tr></thead><tbody>`;
+for(const i of rows){
+const cell=(v,mark)=>`<td style="${th.replace('border-bottom:1px solid var(--line)','border-bottom:1px solid var(--grid)')}${mark?';'+hi:''}">${v}</td>`;
+h+=`<tr><td style="padding:8px 10px;border-bottom:1px solid var(--grid);white-space:nowrap">${ml(i)}</td>${cell(Y[i],i===st)}`;
+for(const [k] of cols){
+if(k==='d1'){h+=cell(i>=1?Y[i]-Y[i-1]:'–');continue}
+if(k==='d12'){h+=cell(i>=12?Y[i]-Y[i-12]:'–');continue}
+const L=+k,src=i-L;h+=cell(src>=0?Y[src]:'–',src===st)}
+h+='</tr>'}
+$('lt-tab').innerHTML=h+'</tbody>';
+const ls=cols.map(([k])=>k).filter(k=>!k.startsWith('d'));
+$('lt-cor').innerHTML=ls.length?ls.map(k=>{const L=+k;return `<span class="k" style="padding:8px 12px">Lag ${L}: <strong>${corr(Y.slice(L),Y.slice(0,-L)).toFixed(2)}</strong></span>`}).join(''):'<span class="small">Select a lag column to see its correlation.</span>';
+}
+on(['lt-yr'],draw,'change');draw();
+});
+
+sec('memory',()=>{
+const N=140,{z}={z:norm(5,N)},p=perm(5,N);
+const pat0=[30,10,20,50,90,120,-170],pm=mean(pat0),pat=pat0.map(v=>v-pm);
+let sh=false;
+const cl=mk('ms-cl',{type:'line',data:{labels:[...Array(56)].map((_,i)=>i%7===0?'Mon':''),datasets:[{data:[],borderWidth:2,pointRadius:2,tension:0}]},options:{scales:{x:cx(),y:{min:650,max:1350}}}});
+const cs=mk('ms-cs',{type:'scatter',data:{datasets:[{data:[],pointRadius:3},{type:'line',data:[],borderWidth:2,pointRadius:0}]},options:{scales:{x:{min:650,max:1350,title:{display:true,text:'yesterday'}},y:{min:650,max:1350,title:{display:true,text:'today'}}}}});
+const lags=[...Array(14)].map((_,i)=>String(i+1)),bd=1.96/Math.sqrt(N);
+const ca=mk('ms-ca',{type:'bar',data:{labels:lags,datasets:[{data:[],borderRadius:3,barPercentage:.6},{type:'line',data:lags.map(()=>bd),borderDash:[5,4],borderWidth:1.2,pointRadius:0},{type:'line',data:lags.map(()=>-bd),borderDash:[5,4],borderWidth:1.2,pointRadius:0}]},options:{scales:{x:{grid:{display:false},title:{display:true,text:'lag in days'}},y:{min:-1,max:1}}}});
+function draw(){
+const ph=+$('ms-ph').value,wk=+$('ms-wk').value;$('ms-phv').textContent=ph.toFixed(2);$('ms-wkv').textContent=wk.toFixed(1);
+const sg=60*Math.sqrt(1-ph*ph);let x=60*z[0];const y=[];
+for(let t=0;t<N;t++){if(t>0)x=ph*x+sg*z[t];y.push(1000+wk*pat[t%7]+x)}
+const s=sh?p.map(i=>y[i]):y,a=acf(s,14);
+$('ms-r1').textContent=a[0].toFixed(2);$('ms-r7').textContent=a[6].toFixed(2);
+cl.data.datasets[0].data=s.slice(0,56).map(v=>Math.round(v));cl.data.datasets[0].borderColor=K.ink;cl.data.datasets[0].pointBackgroundColor=K.ink;up(cl);
+const pts=[];for(let t=1;t<N;t++)pts.push({x:Math.round(s[t-1]),y:Math.round(s[t])});
+const mx=mean(s.slice(0,N-1)),my=mean(s.slice(1));let sxy=0,sxx=0;for(let t=1;t<N;t++){sxy+=(s[t-1]-mx)*(s[t]-my);sxx+=(s[t-1]-mx)**2}
+const b=sxy/sxx,a0=my-b*mx;
+cs.data.datasets[0].data=pts;cs.data.datasets[0].backgroundColor=al(K.ink,.6);cs.data.datasets[1].data=[{x:650,y:a0+b*650},{x:1350,y:a0+b*1350}];cs.data.datasets[1].borderColor=K.red;up(cs);
+ca.data.datasets[0].data=a;ca.data.datasets[0].backgroundColor=a.map(v=>Math.abs(v)>bd?K.blue:al(K.steel,.45));ca.data.datasets[1].borderColor=ca.data.datasets[2].borderColor=K.steel;up(ca);
+}
+on(['ms-ph','ms-wk'],draw);
+$('ms-sh').onclick=()=>{sh=!sh;$('ms-sh').setAttribute('aria-pressed',sh);draw()};
+draws.push(draw);draw();
+});
+
+sec('pattern',()=>{
+const N=140,zA=norm(21,N),zB=norm(8,N);
+const A=[];{let x=3*zA[0];for(let t=0;t<N;t++){if(t>0)x=.9*x+3*Math.sqrt(1-.81)*zA[t];A.push(12+x)}}
+const wd=[95,100,105,110,130,60,40],B=[];for(let t=0;t<N;t++)B.push(wd[t%7]+8*zB[t]);
+const bd=1.96/Math.sqrt(N),lags=[...Array(14)].map((_,i)=>String(i+1));
+function panel(p,lo,hi,labs,unit,colK){
+const cl=mk(p+'l',{type:'line',data:{labels:labs,datasets:[{data:[],borderWidth:2,pointRadius:2,tension:0}]},options:{scales:{x:cx(),y:{min:lo,max:hi}}}});
+const cs=mk(p+'s',{type:'scatter',data:{datasets:[{data:[],pointRadius:3},{type:'line',data:[],borderWidth:1.5,pointRadius:0}]},options:{scales:{x:{min:lo,max:hi,title:{display:true,text:'yesterday'}},y:{min:lo,max:hi,title:{display:true,text:'today'}}}}});
+const ca=mk(p+'a',{type:'bar',data:{labels:lags,datasets:[{data:[],borderRadius:3,barPercentage:.6},{type:'line',data:lags.map(()=>bd),borderDash:[5,4],borderWidth:1.2,pointRadius:0},{type:'line',data:lags.map(()=>-bd),borderDash:[5,4],borderWidth:1.2,pointRadius:0}]},options:{scales:{x:{grid:{display:false}},y:{min:-1,max:1}}}});
+return s=>{const c=K[colK],a=acf(s,14);
+$(p+'r1').textContent=a[0].toFixed(2);$(p+'r7').textContent=a[6].toFixed(2);
+let e1=0,e7=0;for(let t=7;t<N;t++){e1+=Math.abs(s[t]-s[t-1]);e7+=Math.abs(s[t]-s[t-7])}
+$(p+'m1').textContent=(e1/(N-7)).toFixed(1)+unit;$(p+'m7').textContent=(e7/(N-7)).toFixed(1)+unit;
+cl.data.datasets[0].data=s.slice(0,42).map(v=>+v.toFixed(1));cl.data.datasets[0].borderColor=c;cl.data.datasets[0].pointBackgroundColor=c;up(cl);
+const pts=[];for(let t=1;t<N;t++)pts.push({x:+s[t-1].toFixed(1),y:+s[t].toFixed(1)});
+const mx=mean(s.slice(0,N-1)),my=mean(s.slice(1));let sxy=0,sxx=0;for(let t=1;t<N;t++){sxy+=(s[t-1]-mx)*(s[t]-my);sxx+=(s[t-1]-mx)**2}
+const b=sxy/sxx,a0=my-b*mx;
+cs.data.datasets[0].data=pts;cs.data.datasets[0].backgroundColor=al(c,.7);cs.data.datasets[1].data=[{x:lo,y:a0+b*lo},{x:hi,y:a0+b*hi}];cs.data.datasets[1].borderColor=K.steel;up(cs);
+ca.data.datasets[0].data=a;ca.data.datasets[0].backgroundColor=a.map(v=>Math.abs(v)>bd?c:al(K.steel,.45));ca.data.datasets[1].borderColor=ca.data.datasets[2].borderColor=K.steel;up(ca)}}
+const uA=panel('mp-a',0,24,[...Array(42)].map((_,i)=>i%7===0?'Day '+(i+1):''),' °C','blue');
+const uB=panel('mp-b',0,160,[...Array(42)].map((_,i)=>i%7===0?'Mon':''),' guests','red');
+const adj=s=>{const sm=Array(7).fill(0),c=Array(7).fill(0);s.forEach((v,t)=>{sm[t%7]+=v;c[t%7]++});const gm=mean(s);return s.map((v,t)=>v-sm[t%7]/c[t%7]+gm)};
+let rm=false;
+function draw(){uA(rm?adj(A):A);uB(rm?adj(B):B)}
+$('mp-rm').onclick=()=>{rm=!rm;$('mp-rm').setAttribute('aria-pressed',rm);draw()};
+draws.push(draw);draw();
+});
+
+sec('gaps',()=>{
+const N=140,gA=norm(21,N+5),gB=norm(8,N+5);let ps=77;
+const A=[];{let x=3*gA[0];for(let t=0;t<N;t++){if(t>0)x=.9*x+3*Math.sqrt(1-.81)*gA[t];A.push(12+x)}}
+const wd=[95,100,105,110,130,60,40],B=[];for(let t=0;t<N;t++)B.push(wd[t%7]+8*gB[t]);
+let cur='A',start=40;
+const meth=(s,st,L)=>{const o=[[],[],[],[]],a=s[st-1],b=s[st+L],sm=Array(7).fill(0),cn=Array(7).fill(0);
+for(let t=0;t<N;t++){if(t>=st&&t<st+L)continue;sm[t%7]+=s[t];cn[t%7]++}
+const wm=sm.map((v,i)=>v/cn[i]),aa=a-wm[(st-1)%7],bb=b-wm[(st+L)%7];
+for(let i=0;i<L;i++){const t=st+i,f=(i+1)/(L+1);o[0].push(a);o[1].push(a+(b-a)*f);let k=t-7;while(k>=st&&k<st+L)k-=7;o[2].push(k>=0?s[k]:a);o[3].push(wm[t%7]+aa+(bb-aa)*f)}return o};
+const dash=[[6,4],[2,3],[8,3],[]];
+const c=mk('gp-c',{type:'line',data:{labels:[],datasets:[{data:[],borderWidth:2,pointRadius:2,tension:0,spanGaps:false},{data:[],showLine:false,pointRadius:5},...[0,1,2,3].map(i=>({data:[],borderWidth:i===3?2.5:2,borderDash:dash[i],pointRadius:0,tension:0,spanGaps:false}))]},options:{scales:{x:cx(),y:{}}}});
+seg('gp-ser',[['A','A: temperature (memory)'],['B','B: restaurant (weekday pattern)']],()=>cur,k=>{cur=k;draw()});
+function draw(){
+const L=+$('gp-gl').value;$('gp-glv').textContent=L+(L===1?' day':' days');
+const s=cur==='A'?A:B,unit=cur==='A'?' °C':' guests';
+c.options.scales.y.min=0;c.options.scales.y.max=cur==='A'?24:160;
+if(start>N-L-15)start=N-L-15;if(start<21)start=21;
+const w0=Math.max(0,start-14),w1=Math.min(N,start+L+14),m=meth(s,start,L);
+const lab=[],obs=[],tru=[],ms=[[],[],[],[]];
+for(let t=w0;t<w1;t++){lab.push(cur==='B'?'MTWTFSS'[t%7]:(t%7===0?'d'+t:''));const inG=t>=start&&t<start+L;
+obs.push(inG?null:+s[t].toFixed(2));tru.push(inG?+s[t].toFixed(2):null);
+for(let j=0;j<4;j++)ms[j].push(inG?+m[j][t-start].toFixed(2):(t===start-1||t===start+L?+s[t].toFixed(2):null))}
+const d=c.data.datasets;c.data.labels=lab;d[0].data=obs;d[0].borderColor=K.ink;d[0].pointBackgroundColor=K.ink;d[1].data=tru;d[1].pointBackgroundColor=K.ink;d[1].borderColor=K.bg;
+const cc=[K.steel,K.blue,al(K.red,.55),K.red];for(let j=0;j<4;j++){d[2+j].data=ms[j];d[2+j].borderColor=cc[j]}up(c);
+const tot=[0,0,0,0];let n=0;
+for(let st=21;st<N-L-1;st++){const mm=meth(s,st,L);for(let i=0;i<L;i++){for(let j=0;j<4;j++)tot[j]+=Math.abs(s[st+i]-mm[j][i]);n++}}
+const avg=tot.map(v=>v/n),best=avg.indexOf(Math.min(...avg));
+for(let j=0;j<4;j++){const e=$('gp-k'+j);e.children[1].textContent=avg[j].toFixed(1)+unit;e.style.outline=j===best?'2px solid var(--red)':'none'}
+}
+on(['gp-gl'],draw);
+$('gp-ng').onclick=()=>{const L=+$('gp-gl').value;ps=(ps*16807)%2147483647;start=21+Math.floor((ps/2147483647)*(N-L-37));draw()};
+draws.push(draw);draw();
+});
+
+sec('stat',()=>{
+const N=200,W=20;let seed=3;const labels=[...Array(N).keys()];
+const mc=id=>mk(id,{type:'line',data:{labels,datasets:[...bandSets(),{data:[],borderDash:[5,4],borderWidth:1.2,pointRadius:0},{data:[],borderWidth:1.5,pointRadius:0,tension:0},{data:[],borderWidth:2.5,pointRadius:0,tension:.3}]},options:{scales:{x:{grid:{display:false},ticks:{maxTicksLimit:6}},y:{}}}});
+const c1=mc('sv-c1'),c2=mc('sv-c2');
+const fill=(c,y,p,lo0,hi0)=>{const rm=[],lo=[],hi=[];for(let i=0;i<N;i++){if(i<W-1){rm.push(null);lo.push(null);hi.push(null);continue}const w=y.slice(i-W+1,i+1),m=mean(w),s=sdv(w);rm.push(+m.toFixed(2));lo.push(+(m-2*s).toFixed(2));hi.push(+(m+2*s).toFixed(2))}
+const om=mean(y),d=c.data.datasets;d[0].data=lo;d[1].data=hi;d[1].backgroundColor=al(K.blue,.18);d[2].data=labels.map(()=>+om.toFixed(2));d[2].borderColor=K.steel;d[3].data=y.map(v=>+v.toFixed(2));d[3].borderColor=K.ink;d[4].data=rm;d[4].borderColor=K.red;
+c.options.scales.y.min=lo0;c.options.scales.y.max=hi0;up(c);
+const h1=y.slice(0,N/2),h2=y.slice(N/2),a=acf(y,20);
+$(p+'m').textContent=mean(h1).toFixed(1)+' / '+mean(h2).toFixed(1);$(p+'s').textContent=sdv(h1).toFixed(1)+' / '+sdv(h2).toFixed(1);$(p+'1').textContent=a[0].toFixed(2);$(p+'20').textContent=a[19].toFixed(2)};
+function draw(){const z=norm(seed,N),st=[],rw=[];let x=0,w=0;for(let t=0;t<N;t++){x=.6*x+3*z[t];w+=3*z[t];st.push(50+x);rw.push(50+w)}
+const lo=Math.min(20,Math.floor(Math.min(...st,...rw)/10)*10),hi=Math.max(80,Math.ceil(Math.max(...st,...rw)/10)*10);
+fill(c1,st,'sv-s',lo,hi);fill(c2,rw,'sv-n',lo,hi)}
+$('sv-nd').onclick=()=>{seed++;draw()};draws.push(draw);draw();
+});
+
+sec('meanvar',()=>{
+const N=132;let seed=5,am='C',vm='C',t=0,z=norm(seed,N),cl=norm(99,40);
+const lab=t=>MN[t%12]+' '+(1950+Math.floor(t/12));
+const tr=i=>150+2.5*i,mu=i=>am==='C'?300:tr(i)+.12*tr(i)*Math.sin(2*Math.PI*(i-3)/12),sg=i=>vm==='C'?18:.07*tr(i);
+const xs={type:'linear',min:0,max:N-1,grid:{display:false},ticks:{stepSize:12,callback:v=>v%12===0?String(1950+v/12):''}};
+const c1=mk('mv-c1',{type:'scatter',data:{datasets:[{data:[],showLine:true,borderColor:'transparent',pointRadius:0,fill:false},{data:[],showLine:true,borderColor:'transparent',pointRadius:0,fill:'-1'},{data:[],showLine:true,borderDash:[5,4],borderWidth:1.5,pointRadius:0},{data:[],pointRadius:2},{data:[],pointRadius:3},{data:[],showLine:true,borderWidth:3,pointRadius:0},{data:[],pointRadius:6,borderWidth:2}]},options:{scales:{x:xs,y:{min:0,max:700}}}});
+const c2=mk('mv-c2',{type:'bar',data:{labels:[...Array(N).keys()],datasets:[{data:[],barPercentage:1,categoryPercentage:.9},{type:'line',data:[],borderDash:[5,4],borderWidth:1.2,pointRadius:0},{type:'line',data:[],borderDash:[5,4],borderWidth:1.2,pointRadius:0}]},options:{scales:{x:{grid:{display:false},ticks:{autoSkip:false,maxRotation:0,callback:(v,i)=>i%12===0?String(1950+i/12):''}},y:{min:-110,max:110}}}});
+const VD={CC:'Stationary: the dashed line is flat and the band has the same thickness everywhere.',CG:'Not stationary: the mean is constant, but the band gets thicker over time.',TC:'Not stationary: the band has constant thickness, but it moves with the trend and season.',TG:'Not stationary: the band moves and gets thicker, like the airline data on its original scale.'};
+seg('mv-a',[['C','Constant mean'],['T','Changing mean (trend + season)']],()=>am,k=>{am=k;draw()});
+seg('mv-v',[['C','Constant variance'],['G','Growing variance']],()=>vm,k=>{vm=k;draw()});
+function draw(){
+$('mv-tv').textContent=lab(t);
+const M=[],Yv=[],lo=[],hi=[],d=[];
+for(let i=0;i<N;i++){const m=mu(i),s=sg(i),y=m+s*z[i];M.push({x:i,y:+m.toFixed(1)});Yv.push({x:i,y:+y.toFixed(1)});lo.push({x:i,y:+(m-2*s).toFixed(1)});hi.push({x:i,y:+(m+2*s).toFixed(1)});d.push(+(y-m).toFixed(1))}
+const m=mu(t),s=sg(t),y=m+s*z[t],D=c1.data.datasets;
+D[0].data=lo;D[1].data=hi;D[1].backgroundColor=al(K.blue,.16);D[2].data=M;D[2].borderColor=K.steel;D[3].data=Yv;D[3].backgroundColor=K.ink;
+D[4].data=cl.map((v,k)=>({x:t+(k%5-2)*.35,y:+(m+s*v).toFixed(1)}));D[4].backgroundColor=al(K.red,.45);
+D[5].data=[{x:t,y:+m.toFixed(1)},{x:t,y:+y.toFixed(1)}];D[5].borderColor=K.red;D[6].data=[{x:t,y:+y.toFixed(1)}];D[6].backgroundColor=K.red;D[6].borderColor=K.bg;up(c1);
+const E=c2.data.datasets;E[0].data=d;E[0].backgroundColor=d.map((_,i)=>i===t?K.red:al(K.steel,.45));E[1].data=[...Array(N).keys()].map(i=>+(2*sg(i)).toFixed(1));E[2].data=E[1].data.map(v=>-v);E[1].borderColor=E[2].borderColor=K.steel;up(c2);
+$('mv-k1').textContent=Math.round(m);$('mv-k2').textContent=Math.round(y);const dd=Math.round(y-m);$('mv-k3').textContent=(dd>0?'+':'')+dd;$('mv-k4').textContent='±'+Math.round(s);
+$('mv-vd').textContent=VD[am+vm];
+}
+$('mv-ts').addEventListener('input',e=>{t=+e.target.value;draw()});
+$('mv-p1').onclick=()=>{t=0;$('mv-ts').value=0;draw()};$('mv-p2').onclick=()=>{t=126;$('mv-ts').value=126;draw()};
+$('mv-nd').onclick=()=>{seed++;z=norm(seed,N);cl=norm(99+seed,40);draw()};
+draws.push(draw);draw();
+});
+
+sec('variance',()=>{
+const N=240,W=20,z=norm(12,N);let ty='c';const labels=[...Array(N).keys()];
+const TY={c:['Constant variance','The spread is the same at the start and the end.'],g:['Growing variance','Noise is a percentage of a rising level, so it grows in units.'],v:['Volatility clustering','Calm and turbulent periods alternate, like daily stock returns.']};
+const gen=k=>k==='c'?z.map(v=>100+5*v):k==='g'?z.map((v,i)=>100*Math.exp(.008*i)*(1+.05*v)):(()=>{let s2=4,e=0;return z.map(v=>{s2=.3+.1*e*e+.85*s2;e=Math.sqrt(s2)*v;return 100+e})})();
+const c1=mk('va-c1',{type:'line',data:{labels,datasets:[{data:[],borderWidth:1.3,pointRadius:0,tension:0},{data:[],borderDash:[5,4],borderWidth:1.2,pointRadius:0}]},options:{scales:{x:{grid:{display:false},ticks:{maxTicksLimit:8}},y:{}}}});
+const c2=mk('va-c2',{type:'line',data:{labels,datasets:[{data:[],borderWidth:2,pointRadius:0,tension:.3,spanGaps:false}]},options:{scales:{x:{grid:{display:false},ticks:{maxTicksLimit:8}},y:{min:0}}}});
+seg('va-ty',Object.entries(TY).map(([k,v])=>[k,v[0]]),()=>ty,k=>{ty=k;draw()});
+function draw(){
+let y=gen(ty);const L=$('va-lg').checked;if(L)y=y.map(Math.log);
+const trend=i=>L?Math.log(100)+.008*i:100*Math.exp(.008*i);
+const ref=ty==='g'?labels.map(trend):labels.map(()=>mean(y));const dev=y.map((v,i)=>v-ref[i]);
+const rs=labels.map(i=>i<W-1?null:+sdv(dev.slice(i-W+1,i+1)).toFixed(4)),q=N/4,s1=sdv(dev.slice(0,q)),s4=sdv(dev.slice(N-q)),f=v=>L?v.toFixed(3):v.toFixed(1);
+$('va-q1').textContent=f(s1);$('va-q4').textContent=f(s4);$('va-rt').textContent=(s4/s1).toFixed(1)+'×';
+$('va-msg').textContent=L&&ty==='g'?'After the log, the percentage noise becomes a constant spread.':(L?'The log changes little here: the problem is not a growing level.':TY[ty][1]);
+c1.data.datasets[0].data=y.map(v=>+v.toFixed(4));c1.data.datasets[0].borderColor=K.ink;c1.data.datasets[1].data=ref.map(v=>+v.toFixed(4));c1.data.datasets[1].borderColor=K.steel;up(c1);
+c2.data.datasets[0].data=rs;c2.data.datasets[0].borderColor=K.red;up(c2);
+}
+on(['va-lg'],draw,'change');draws.push(draw);draw();
+});
+
+sec('transform',()=>{
+const N=180,z=norm(31,N),z2=norm(4,N);let cs='rw',ct='none';
+const S={wn:['White noise',()=>z.map(v=>50+5*v)],ar:['AR(1), φ = 0.7',()=>{let x=0;return z.map((v,i)=>{x=i?.7*x+5*v:5*v;return 50+x})}],rw:['Random walk',()=>{let x=0;return z.map(v=>{x+=3*v;return 50+x})}],tr:['Linear trend',()=>z.map((v,i)=>20+.5*i+5*v)],se:['Seasonal',()=>z.map((v,i)=>50+15*Math.sin(2*Math.PI*i/12)+4*v)],vv:['Growing variance',()=>z.map((v,i)=>50+(1+i/30)*3*v)],ap:['Trend × season (airline-like)',()=>z2.map((v,i)=>100*Math.exp(.01*i)*(1+.2*Math.sin(2*Math.PI*i/12))*(1+.03*v))]};
+const T={none:'None',log:'Log',d1:'Difference (lag 1)',d12:'Seasonal difference (lag 12)',ld:'Log, then lag 1 and lag 12 differences'};
+const V={wn:{none:'Stationary: constant mean, constant spread, no memory.'},ar:{none:'Stationary: there is memory, but the mean and spread stay constant and the ACF dies out quickly.'},rw:{none:'Not stationary: the level wanders and never returns; the ACF decays very slowly.',d1:'Stationary after one difference: the steps of a random walk are white noise.'},tr:{none:'Not stationary: the mean rises over time.',d1:'Stationary after one difference: constant mean of about 0.5.'},se:{none:'Not stationary: the mean depends on the time of year.',d12:'Stationary after a seasonal difference.'},vv:{none:'Not stationary: the mean is constant but the spread grows.'},ap:{none:'Not stationary: rising level and growing seasonal swings.',log:'The log fixes the growing swings, but the trend and season remain.',ld:'Close to stationary: the log removed the growth in variance, the two differences removed trend and season.'}};
+const labels=[...Array(N).keys()],lags=[...Array(24)].map((_,i)=>String(i+1));
+const c=mk('tf-c',{type:'line',data:{labels,datasets:[{data:[],borderWidth:1.5,pointRadius:0,tension:0},{data:[],borderWidth:2.5,pointRadius:0,tension:.3},{data:[],borderDash:[5,4],borderWidth:1.5,pointRadius:0,tension:.3},{data:[],borderDash:[5,4],borderWidth:1.5,pointRadius:0,tension:.3}]},options:{scales:{x:{grid:{display:false},ticks:{maxTicksLimit:10}},y:{}}}});
+const a=mk('tf-a',{type:'bar',data:{labels:lags,datasets:[{data:[],borderRadius:2,barPercentage:.6},{type:'line',data:[],borderDash:[5,4],borderWidth:1.2,pointRadius:0},{type:'line',data:[],borderDash:[5,4],borderWidth:1.2,pointRadius:0}]},options:{scales:{x:{grid:{display:false}},y:{min:-1,max:1}}}});
+seg('tf-ser',Object.entries(S).map(([k,v])=>[k,v[0]]),()=>cs,k=>{cs=k;draw()});
+seg('tf-tr',Object.entries(T),()=>ct,k=>{ct=k;draw()});
+const dif=(v,k)=>v.map((x,i)=>i>=k&&v[i-k]!==null&&x!==null?x-v[i-k]:null);
+function draw(){
+let y=S[cs][1](),okL=true;
+if(ct==='log'||ct==='ld'){if(y.some(v=>v<=0))okL=false;else y=y.map(Math.log)}
+if(ct==='d1')y=dif(y,1);if(ct==='d12')y=dif(y,12);if(ct==='ld'&&okL)y=dif(dif(y,1),12);
+const W=12,rm=[],up2=[],lo=[];
+for(let i=0;i<N;i++){const w=y.slice(Math.max(0,i-W+1),i+1).filter(v=>v!==null);if(i<W-1||w.length<W||y[i]===null){rm.push(null);up2.push(null);lo.push(null);continue}const m=mean(w),s=sdv(w);rm.push(+m.toFixed(4));up2.push(+(m+2*s).toFixed(4));lo.push(+(m-2*s).toFixed(4))}
+const d=c.data.datasets;d[0].data=y.map(v=>v===null?null:+v.toFixed(4));d[0].borderColor=K.ink;d[1].data=rm;d[1].borderColor=K.red;d[2].data=up2;d[3].data=lo;d[2].borderColor=d[3].borderColor=K.blue;up(c);
+const s=y.filter(v=>v!==null),ac=acf(s,24),b=1.96/Math.sqrt(s.length);
+a.data.datasets[0].data=ac;a.data.datasets[0].backgroundColor=ac.map(v=>Math.abs(v)>b?K.blue:al(K.steel,.45));a.data.datasets[1].data=lags.map(()=>b);a.data.datasets[2].data=lags.map(()=>-b);a.data.datasets[1].borderColor=a.data.datasets[2].borderColor=K.steel;up(a);
+const vt=(V[cs]&&V[cs][ct])||(ct==='none'?'':'This transformation does not target the main problem of this series. Compare the rolling mean and band before and after.');
+$('tf-vd').textContent=okL?vt:'The log needs positive values, so this series is shown without it.';
+}
+draws.push(draw);draw();
+});
+
+sec('forecast',()=>{
+const N=132,H=24,MU=300,SD=18;let ty='pos',seed=7,fo=60,z=norm(seed,N+61);
+const lab=t=>MN[t%12]+' '+(1950+Math.floor(t/12));
+const T={wn:['No pattern',0,0,0,'y(t) = 300 + shock','White noise: the forecast is the mean from the first step.'],pos:['Memory',.8,0,0,'y(t) − 300 = 0.8·(y(t−1) − 300) + shock','Runs above or below 300. The forecast starts near today and fades back to 300.'],zig:['Zigzag',-.7,0,0,'y(t) − 300 = −0.7·(y(t−1) − 300) + shock','A high month tends to be followed by a low one. The forecast flips around 300 while fading.'],cyc:['Irregular cycles',1.5,-.8,0,'y(t) − 300 = 1.5·(y(t−1) − 300) − 0.8·(y(t−2) − 300) + shock','Waves of varying length. The forecast continues the current wave for a few months, then settles at 300.'],ma:['One-step echo',0,0,.8,'y(t) − 300 = shock(t) + 0.8·shock(t−1)','Each shock affects this month and the next, then disappears. Only lag 1 is correlated, and the forecast is back at 300 after one step.']};
+const psi=(a,b,th,n)=>{const p=[1,a+th];for(let j=2;j<n;j++)p.push(a*p[j-1]+b*p[j-2]);return p};
+const xs={type:'linear',min:0,max:N-1,grid:{display:false},ticks:{stepSize:12,callback:v=>v%12===0?String(1950+v/12):''}};
+const c1=mk('fc-c1',{type:'scatter',data:{datasets:[...bandSets().map(d=>({...d,showLine:true})),{data:[],showLine:true,borderDash:[5,4],borderWidth:1.3,pointRadius:0},...bandSets().map(d=>({...d,showLine:true})),{data:[],showLine:true,borderWidth:1.6,pointRadius:0},{data:[],showLine:true,borderDash:[6,4],borderWidth:2.5,pointRadius:0},{data:[],pointRadius:5,borderWidth:2}]},options:{scales:{x:xs,y:{min:200,max:400}}}});
+const lags=[...Array(20)].map((_,i)=>String(i+1)),bd=1.96/Math.sqrt(N);
+const c2=mk('fc-c2',{type:'bar',data:{labels:lags,datasets:[{data:[],borderRadius:2,barPercentage:.6},{type:'line',data:lags.map(()=>bd),borderDash:[5,4],borderWidth:1.2,pointRadius:0},{type:'line',data:lags.map(()=>-bd),borderDash:[5,4],borderWidth:1.2,pointRadius:0}]},options:{scales:{x:{grid:{display:false}},y:{min:-1,max:1}}}});
+seg('fc-ty',Object.entries(T).map(([k,v])=>[k,v[0]]),()=>ty,k=>{ty=k;draw()});
+function draw(){
+const [,a,b,th,eq,ds]=T[ty];$('fc-eq').textContent=eq;$('fc-ds').textContent=ds;
+const P=psi(a,b,th,400),s=SD/Math.sqrt(P.reduce((p,q)=>p+q*q,0));
+let x1=0,x2=0;const x=[],e=[];for(let i=0;i<N+61;i++){const ei=s*z[i],eprev=i?s*z[i-1]:0,v=a*x1+b*x2+ei+th*eprev;x2=x1;x1=v;x.push(v);e.push(ei)}
+const y=x.slice(61).map(v=>MU+v),E=e.slice(61),all=[...Array(N).keys()],D=c1.data.datasets;
+D[0].data=all.map(i=>({x:i,y:MU-2*SD}));D[1].data=all.map(i=>({x:i,y:MU+2*SD}));D[1].backgroundColor=al(K.blue,.14);D[2].data=all.map(i=>({x:i,y:MU}));D[2].borderColor=K.steel;
+let p1=y[fo]-MU,p2=y[fo-1]-MU,cv=0;const f=[{x:fo,y:y[fo]}],lo=[{x:fo,y:y[fo]}],hi=[{x:fo,y:y[fo]}],fv=[];
+for(let h=1;h<=H&&fo+h<N;h++){const v=a*p1+b*p2+(h===1?th*E[fo]:0);p2=p1;p1=v;cv+=P[h-1]**2;const w=1.96*s*Math.sqrt(cv);f.push({x:fo+h,y:+(MU+v).toFixed(1)});lo.push({x:fo+h,y:+(MU+v-w).toFixed(1)});hi.push({x:fo+h,y:+(MU+v+w).toFixed(1)});fv.push(MU+v)}
+D[3].data=lo;D[4].data=hi;D[4].backgroundColor=al(K.red,.18);D[5].data=y.map((v,i)=>({x:i,y:+v.toFixed(1)}));D[5].borderColor=K.ink;D[6].data=f;D[6].borderColor=K.red;D[7].data=[{x:fo,y:+y[fo].toFixed(1)}];D[7].backgroundColor=K.red;D[7].borderColor=K.bg;up(c1);
+const h1=y.slice(0,N/2),h2=y.slice(N/2);
+$('fc-k1').textContent=Math.round(mean(h1))+' / '+Math.round(mean(h2));$('fc-k2').textContent=Math.round(sdv(h1))+' / '+Math.round(sdv(h2));
+$('fc-k3').textContent=Math.round(fv[0]);$('fc-k4').textContent=fv.length>11?Math.round(fv[11]):'–';$('fc-fov').textContent=lab(fo);
+const ac=acf(y,20);c2.data.datasets[0].data=ac;c2.data.datasets[0].backgroundColor=ac.map(v=>Math.abs(v)>bd?K.blue:al(K.steel,.45));c2.data.datasets[1].borderColor=c2.data.datasets[2].borderColor=K.steel;up(c2);
+}
+$('fc-fo').addEventListener('input',e=>{fo=+e.target.value;draw()});
+$('fc-nd').onclick=()=>{seed++;z=norm(seed,N+61);draw()};
+draws.push(draw);draw();
+});
+
+sec('airline',()=>{
+const dif=(a,k)=>a.map((v,i)=>i>=k&&a[i-k]!==null&&v!==null?v-a[i-k]:null),L=Y.map(Math.log);
+const O={raw:['Original y',()=>Y,'Trend dominates: every lag is strongly positive and the bars fade very slowly.','0.815, p 0.992','1.651, p ≤ 0.01','Not stationary'],
+log:['log(y)',()=>L,'The log fixes the growing swings, but the trend remains, so the ACF looks almost the same.','−1.717, p 0.422','1.669, p ≤ 0.01','Not stationary'],
+d1:['y.diff()',()=>dif(Y,1),'Trend removed. Now the seasonal pattern shows: high bars at 12, 24 and 36, negative bars around 6 and 18.','−2.829, p 0.054','0.024, p ≥ 0.10','Unclear: seasonality remains'],
+d12:['log(y), diff(1) and diff(12)',()=>dif(dif(L,1),12),'Trend and seasonality removed. Only small bars remain, notably at lags 1 and 12.','−4.443, p 0.0002','0.073, p ≥ 0.10','Stationary']};
+let cur='raw';
+const c1=mk('ac-c1',{type:'line',data:{labels:Y.map((_,i)=>i%12===0?String(1949+i/12):''),datasets:[{data:[],borderWidth:1.6,pointRadius:0,tension:0,spanGaps:false}]},options:{scales:{x:cx(),y:{ticks:{maxTicksLimit:5}}}}});
+const lags=[...Array(36)].map((_,i)=>String(i+1));
+const c2=mk('ac-c2',{type:'bar',data:{labels:lags,datasets:[{data:[],borderRadius:2,barPercentage:.65},{type:'line',data:[],borderDash:[5,4],borderWidth:1.2,pointRadius:0},{type:'line',data:[],borderDash:[5,4],borderWidth:1.2,pointRadius:0}]},options:{plugins:{tooltip:{enabled:true,filter:c=>c.datasetIndex===0,callbacks:{title:c=>'Lag '+c[0].label,label:c=>'ACF '+c.raw.toFixed(3)}}},scales:{x:{grid:{display:false},title:{display:true,text:'lag (months)'}},y:{min:-1,max:1}}}});
+seg('ac-sel',Object.entries(O).map(([k,v])=>[k,v[0]]),()=>cur,k=>{cur=k;draw()});
+function draw(){
+const o=O[cur],s=o[1](),v=s.filter(x=>x!==null),n=v.length,ac=acf(v,36),b=1.96/Math.sqrt(n);
+$('ac-info').textContent=o[2];$('ac-adf').textContent=o[3];$('ac-kpss').textContent=o[4];$('ac-vd').textContent=o[5];$('ac-sl').textContent=o[0]+' ('+n+' values)';
+c1.data.datasets[0].data=s.map(x=>x===null?null:+x.toFixed(4));c1.data.datasets[0].borderColor=K.ink;up(c1);
+c2.data.datasets[0].data=ac.map(x=>+x.toFixed(4));c2.data.datasets[0].backgroundColor=ac.map((x,i)=>(i+1)%12===0?K.red:(Math.abs(x)>b?K.blue:al(K.steel,.45)));
+c2.data.datasets[1].data=lags.map(()=>b);c2.data.datasets[2].data=lags.map(()=>-b);c2.data.datasets[1].borderColor=c2.data.datasets[2].borderColor=K.steel;up(c2);
+}
+draws.push(draw);draw();
+});
+
+}
+
+sec('gallery',()=>{
+const N=120;let seed=3;
+const ar=(z,a,b)=>{const o=[];let x1=0,x2=0;for(const v of z){const x=a*x1+b*x2+v;x2=x1;x1=x;o.push(x)}return o.slice(40)};
+const S=[['White noise','y = ε','No memory at all',z=>z.slice(40)],['AR(1), positive memory','y = 0.8·y(t−1) + ε','Runs, then back to the mean',z=>ar(z,.8,0)],['AR(1), negative memory','y = −0.7·y(t−1) + ε','Zigzag around the mean',z=>ar(z,-.7,0)],['MA(1)','y = ε + 0.8·ε(t−1)','Short echo of each shock',z=>z.slice(40).map((v,i)=>v+.8*z[39+i])],['AR(2), irregular cycles','y = 1.5·y(t−1) − 0.8·y(t−2) + ε','Waves of varying length',z=>ar(z,1.5,-.8)],['GARCH-type returns','y = σ(t)·ε, σ² reacts to shocks','Calm and turbulent spells; long-run variance constant',z=>{let s2=1,e=0;return z.map(v=>{s2=.1+.15*e*e+.8*s2;e=Math.sqrt(s2)*v;return e}).slice(40)}]];
+const M=[['Random walk','y = y(t−1) + ε','Fix: diff()',z=>{let x=0;return z.slice(40).map(v=>x+=v)}],['Random walk with drift','y = 0.3 + y(t−1) + ε','Fix: diff()',z=>{let x=0;return z.slice(40).map(v=>x+=.3+v)}],['Deterministic trend','y = 0.08·t + ε','Fix: subtract the trend line',z=>z.slice(40).map((v,i)=>.08*i+v)],['Deterministic seasonality','y = 3·sin(2πt/12) + ε','Fix: seasonal difference or decomposition',z=>z.slice(40).map((v,i)=>3*Math.sin(2*Math.PI*i/12)+v)],['Seasonal random walk','y = y(t−12) + ε','Fix: diff(12)',z=>{const o=Array(12).fill(0);z.slice(40).forEach((v,i)=>o.push(o[i]+v));return o.slice(12)}],['Growing variance','y = (1 + t/30)·ε','Fix: log or Box-Cox',z=>z.slice(40).map((v,i)=>(1+i/30)*v)],['Structural break','The level jumps at one date','Fix: model the break',z=>z.slice(40).map((v,i)=>(i>=60?5:0)+v)],['Explosive','y = 1.04·y(t−1) + ε','Grows faster and faster',z=>{let x=1;return z.slice(40).map(v=>x=1.04*x+v)}],['I(2), twice integrated','The changes themselves wander','Fix: diff() twice',z=>{let a=0,b=0;return z.slice(40).map(v=>{a+=v;b+=a;return b})}],['Trend × seasonality','y = T(t)·S(t)·(1 + noise)','Fix: log, then the two differences',z=>z.slice(40).map((v,i)=>10*Math.exp(.02*i)*(1+.25*Math.sin(2*Math.PI*i/12))*(1+.04*v))]];
+const spark=(y,cv,stat)=>{const W=220,H=64,p=4,lo=Math.min(...y),hi=Math.max(...y),rg=hi-lo||1,X=i=>p+i*(W-2*p)/(y.length-1),Yp=v=>H-p-(v-lo)/rg*(H-2*p);
+const d=y.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Yp(v).toFixed(1)).join(' '),ry=Math.min(H-p,Math.max(p,Yp(stat?mean(y):y[0])));
+return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="64" aria-hidden="true"><line x1="${p}" x2="${W-p}" y1="${ry}" y2="${ry}" style="stroke:var(--steel)" stroke-width="1" stroke-dasharray="4 3"/><path d="${d}" fill="none" style="stroke:var(${cv})" stroke-width="1.5" stroke-linejoin="round"/></svg>`};
+const card=([n,f,t,g],k,cv,stat,off)=>`<div style="background:var(--card);border-radius:10px;padding:10px 12px"><div style="font-weight:500">${n}</div><div class="small" style="font-family:ui-monospace,Menlo,monospace">${f}</div>${spark(g(norm(seed*31+k+off,N+40)),cv,stat)}<div class="small">${t}</div></div>`;
+const draw=()=>{$('ga-s').innerHTML=S.map((o,k)=>card(o,k,'--blue',true,0)).join('');$('ga-n').innerHTML=M.map((o,k)=>card(o,k,'--red',false,50)).join('')};
+$('ga-nd').onclick=()=>{seed++;draw()};draw();
+});
+
+sec('models',()=>{
+const G=[['Assume stationary input','Make the series stationary first.',[['ARMA family','AR(p): past values; MA(q): past shocks; ARMA(p, q): both; ARFIMA: long memory'],['Volatility models','ARCH, GARCH, EGARCH, GJR-GARCH: the size of the noise comes in clusters'],['Multivariate','VAR, VARMA: several stationary series that influence each other'],['Frequency domain','Spectral analysis: which cycle lengths dominate']]],
+['Handle non-stationary input','Trend and seasonality are built into the model.',[['ARIMA family','ARIMA(p, d, q): differencing; SARIMA: plus seasonal terms; SARIMAX: plus external variables; auto ARIMA'],['Exponential smoothing','SES: level; Holt: plus trend; damped trend; Holt-Winters: plus season; ETS framework'],['Decomposition and structural','Classical, STL, MSTL, X-13ARIMA-SEATS, unobserved components, TBATS, Prophet, Theta'],['Baselines and cointegration','Naive, seasonal naive, drift; regression on trend and season; VECM for cointegrated series']]],
+['Machine learning','What matters is how you build features and target.',[['Linear models','Regression on lags behaves like an AR model; add a time index for a trend'],['Tree ensembles','Random forest, XGBoost, LightGBM: cannot extrapolate a trend, so predict differences or ratios'],['Neural networks','RNN, LSTM, GRU, TCN, N-BEATS, Transformers: scale the data, often difference it']]]];
+$('mm').innerHTML=G.map(([h,s,items])=>`<div><h3 style="margin-bottom:2px">${h}</h3><p class="small" style="margin-bottom:8px">${s}</p>${items.map(([t,d])=>`<div style="background:var(--card);border-radius:10px;padding:10px 12px;margin-bottom:8px"><div style="font-weight:500">${t}</div><div class="small">${d}</div></div>`).join('')}</div>`).join('');
+});
+
+if(!ok){document.querySelectorAll('.cv').forEach(e=>{e.innerHTML='<p class="small">The chart library could not load. Check your connection and reload the page.</p>';e.style.height='auto'})}
+
+const retheme=()=>{readK();draws.forEach(f=>{try{f()}catch(e){console.error(e)}})};
+new MutationObserver(retheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+const mq=matchMedia('(prefers-color-scheme: dark)');mq.addEventListener&&mq.addEventListener('change',retheme);
+}
+</script>
+</body>
+</html>
