@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Time series playground</title>
-<meta name="claude:search" content="An interactive teaching page about time series. Students move sliders and switch buttons to see additive and multiplicative models, decomposition into trend, seasonality and noise, lags and autocorrelation, missing-value imputation, stationarity, variance, differencing, ACF plots and ADF and KPSS test results. Laid out as chapters of live charts with short explanations and try-this exercises, like an interactive textbook or explorable explanation.">
+<meta name="claude:search" content="An interactive teaching page about time series. Students move sliders and switch buttons to see additive and multiplicative models, decomposition into trend, seasonality and noise, lags and autocorrelation, missing-value imputation, stationarity, variance, differencing, rolling means, moving-average and multi-day forecasts with their errors, window choice, ACF plots and ADF and KPSS test results. Laid out as chapters of live charts with short explanations and try-this exercises, like an interactive textbook or explorable explanation.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -27,6 +27,7 @@ input[type=range]{accent-color:var(--red);height:44px}input[type=checkbox]{accen
 .try{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}.try ul{margin:0;padding-left:20px}.try li{margin:4px 0;max-width:75ch}
 .scroll{overflow-x:auto}nav.scroll{display:flex;gap:6px;padding:10px 0;white-space:nowrap}nav a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:8px 12px;border-radius:999px;background:var(--card)}nav a:hover{background:var(--panel)}
 @media(min-width:900px){.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}}
+.calc{background:var(--card);border-radius:10px;padding:12px 14px;margin:0 0 12px}.calc .f{font-family:ui-monospace,Menlo,monospace;font-size:14px;overflow-wrap:anywhere}.tbl{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}.tbl th,.tbl td{padding:6px 8px;text-align:end;border-bottom:1px solid var(--grid);white-space:nowrap}.tbl th{color:var(--mute);font-weight:500}.tbl td:first-child,.tbl th:first-child{text-align:start}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}#probe{position:absolute;visibility:hidden}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -41,7 +42,7 @@ input[type=range]{accent-color:var(--red);height:44px}input[type=checkbox]{accen
 </div>
 </header>
 <div class="top" style="padding-inline:max(5vw,16px)"><nav class="scroll wrap" aria-label="Sections">
-<a href="#pipe">Additive vs multiplicative</a><a href="#decomp">Decomposition</a><a href="#dial">In between</a><a href="#log">Log transform</a><a href="#lags">Lags</a><a href="#memory">Memory</a><a href="#pattern">Memory vs pattern</a><a href="#gaps">Missing values</a><a href="#stat">Stationary or not</a><a href="#meanvar">Mean and variance</a><a href="#variance">Constant variance</a><a href="#transform">Transformations</a><a href="#forecast">Patterns and forecasts</a><a href="#gallery">Process gallery</a><a href="#airline">Airline ACF and tests</a><a href="#models">Model map</a>
+<a href="#pipe">Additive vs multiplicative</a><a href="#decomp">Decomposition</a><a href="#dial">In between</a><a href="#log">Log transform</a><a href="#lags">Lags</a><a href="#memory">Memory</a><a href="#pattern">Memory vs pattern</a><a href="#gaps">Missing values</a><a href="#stat">Stationary or not</a><a href="#meanvar">Mean and variance</a><a href="#variance">Constant variance</a><a href="#transform">Transformations</a><a href="#forecast">Patterns and forecasts</a><a href="#gallery">Process gallery</a><a href="#rolling">Rolling mean</a><a href="#ma-forecast">One-step forecast</a><a href="#horizon">Many days ahead</a><a href="#stepper">Forecast step by step</a><a href="#window">Choosing the window</a><a href="#airline">Airline ACF and tests</a><a href="#models">Model map</a>
 </nav></div>
 
 <section class="band" id="pipe"><div class="wrap">
@@ -61,7 +62,7 @@ input[type=range]{accent-color:var(--red);height:44px}input[type=checkbox]{accen
 <div class="try"><h3>Try this</h3><ul>
 <li>Set the slope to 0. The two charts become identical: a percentage of a constant level is a constant.</li>
 <li>Raise the slope to 6. The multiplicative band widens dramatically, the additive one doesn't change.</li>
-<li>Which shape, pipe or funnel, does the airline passengers series in chapter 4 have?</li>
+<li>Which shape, pipe or funnel, does the airline passengers series in chapter 5 have?</li>
 </ul></div>
 </div></section>
 
@@ -311,7 +312,110 @@ input[type=range]{accent-color:var(--red);height:44px}input[type=checkbox]{accen
 <div id="ga-n" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px"></div>
 </div></section>
 
-<section class="band chap"><div class="wrap"><h2>Chapter 4: Real data and choosing a model</h2><p>The airline passengers series step by step, and a map of model families.</p></div></section>
+<section class="band chap"><div class="wrap"><h2>Chapter 4: Moving averages and forecasting</h2><p>Smooth a series with a rolling window, then use the same window to forecast one or many days ahead.</p></div></section>
+
+<section class="band" id="rolling"><div class="wrap">
+<h2>A rolling mean slides a window along the series and averages what's inside</h2>
+<p>Each point of the moving average is the mean of the values in a window of k months. A trailing window looks only back, so it works in real time but lags behind turns. A centered window sits around each month, so it doesn't lag but needs future months. The 2×12 centered average covers exactly one year and is the trend in <code>seasonal_decompose</code>. The exponential average weights all past months, recent ones most.</p>
+<div class="panel">
+<div class="row"><div class="seg" id="rm-ty"></div></div>
+<div class="row"><label for="rm-k">Window length k (trailing, centered)</label><input type="range" id="rm-k" min="2" max="24" step="1" value="3"><output id="rm-kv"></output></div>
+<div class="row"><label for="rm-al">Weight α (exponential only)</label><input type="range" id="rm-al" min="0.05" max="0.95" step="0.05" value="0.3"><output id="rm-alv"></output></div>
+</div>
+<p class="mute" id="rm-nt"></p>
+<div class="cards"><div class="k"><div>Value for Jul 1949</div><div id="rm-m1"></div></div><div class="k"><div>Missing at start / end</div><div id="rm-m2"></div></div><div class="k"><div>Uses future values?</div><div id="rm-m3"></div></div></div>
+<div class="lg"><span><i class="sw" style="border-color:var(--steel);border-top-width:2px"></i>Airline passengers (thousands)</span><span><i class="sw" style="border-color:var(--red)"></i>Moving average</span></div>
+<div class="cv" style="height:300px"><canvas id="rm-c" role="img" aria-label="Airline passengers with the selected moving average"></canvas></div>
+<p class="small">In pandas: <code>y.rolling(12).mean()</code>, <code>y.rolling(12, center=True).mean()</code>, <code>seasonal_decompose(y, period=12).trend</code>, <code>y.ewm(alpha=0.3, adjust=False).mean()</code>. For model features, use <code>y.shift(1).rolling(7).mean()</code> so today's value isn't inside its own feature.</p>
+<div class="try"><h3>Try this</h3><ul>
+<li>Compare a trailing window of 12 with the 2×12 centered trend: both remove the seasonal wiggles, but the trailing one sits about 6 months behind.</li>
+<li>Set a trailing window of 5: part of the seasonal pattern survives, because 5 months don't cover a full year.</li>
+<li>Exponential: try a small α, then a large one. Which follows the data more closely?</li>
+</ul></div>
+</div></section>
+
+<section class="band" id="ma-forecast"><div class="wrap">
+<h2>Used as a forecast, the window's average predicts the next month</h2>
+<p>Step through the data: the average of the months in the window becomes the forecast for the following month, the actual value is revealed, and the window moves on. At the end of 1951 no new months arrive, so the forecast stays flat for all of 1952. The real values for the first half of 1952 are shown only to check it.</p>
+<div class="panel">
+<div class="row"><div class="seg" id="mf-ty"></div></div>
+<div class="row"><label for="mf-k">Window length k</label><input type="range" id="mf-k" min="2" max="12" step="1" value="3"><output id="mf-kv"></output></div>
+<div class="row"><label for="mf-al">Weight α (exponential only)</label><input type="range" id="mf-al" min="0.1" max="0.9" step="0.05" value="0.3"><output id="mf-alv"></output></div>
+<div class="row"><button type="button" id="mf-bk">Step back</button><button type="button" id="mf-pl">Play</button><button type="button" id="mf-fw">Step forward</button><button type="button" id="mf-ed">Jump to the end</button><button type="button" id="mf-rs">Start over</button><label for="mf-sp" style="min-width:auto">Speed</label><input type="range" id="mf-sp" min="1" max="10" value="4" style="flex:0 1 140px"></div>
+</div>
+<div class="calc"><div id="mf-c1" style="font-weight:500"></div><div class="f" id="mf-c2"></div><div class="small" id="mf-c3"></div></div>
+<div class="cards"><div class="k"><div id="mf-h1"></div><div id="mf-m1"></div></div><div class="k"><div id="mf-h2"></div><div id="mf-m2"></div></div><div class="k"><div id="mf-h3"></div><div id="mf-m3"></div></div><div class="k"><div id="mf-h4"></div><div id="mf-m4"></div></div><div class="k"><div id="mf-h5"></div><div id="mf-m5"></div></div></div>
+<div class="lg"><span><i class="dot" style="background:var(--steel)"></i>History, Jan 1949 to Dec 1951</span><span><i class="dot" style="background:transparent;border:2px solid var(--steel)"></i>Actual 1952, not used</span><span><i class="dot" style="background:var(--blue)"></i>Months in the window</span><span><i class="sw" style="border-color:var(--red);border-top-style:dashed"></i>Forecasts</span><span><i style="display:inline-block;width:3px;height:14px;background:var(--ink)"></i>Error</span></div>
+<svg id="mf-sv" viewBox="0 0 680 340" width="100%" role="img" aria-label="Airline data with the window, the forecasts and their errors"></svg>
+<div class="try"><h3>Try this</h3><ul>
+<li>Jump to the end: with k = 3, the forecast for every month of 1952 is 158.0, while the actual values are 171 to 218.</li>
+<li>Compare the average error with the naive forecast card. On a rising series, averaging older, lower months pulls the forecast down.</li>
+<li>Switch to the weighted average: does giving recent months more weight help here?</li>
+</ul></div>
+</div></section>
+
+<section class="band" id="horizon"><div class="wrap">
+<h2>Forecasting many days ahead: flat, recursive or weekly, and the error grows with the horizon</h2>
+<p>From day 2 onwards, the days in between aren't known yet. Flat methods repeat their last value, the recursive moving average feeds its own forecasts back into the window, and seasonal naive repeats the last week. The shaded range comes from each method's past errors at each horizon, and the lower chart shows those errors over every possible start day.</p>
+<div class="panel">
+<div class="row"><div class="seg" id="hz-me"></div></div>
+<div class="row"><label for="hz-k">Window length k (days)</label><input type="range" id="hz-k" min="2" max="28" step="1" value="7"><output id="hz-kv"></output></div>
+<div class="row"><label for="hz-al">Weight α (exponential)</label><input type="range" id="hz-al" min="0.05" max="0.95" step="0.05" value="0.3"><output id="hz-alv"></output></div>
+<div class="row"><label for="hz-or">Forecast made at the end of</label><input type="range" id="hz-or" min="40" max="135" step="1" value="90"><output id="hz-orv"></output></div>
+<div class="row"><label for="hz-h">Horizon (days ahead)</label><input type="range" id="hz-h" min="1" max="14" step="1" value="10"><output id="hz-hv"></output></div>
+</div>
+<p class="mute" id="hz-nt"></p>
+<div class="cards"><div class="k"><div>Forecast, 1 day ahead</div><div id="hz-m1"></div></div><div class="k"><div id="hz-mhl"></div><div id="hz-mh"></div></div><div class="k"><div>Average absolute error, this forecast</div><div id="hz-mer"></div></div><div class="k"><div>Range at the last day, from past errors</div><div id="hz-mr"></div></div></div>
+<div class="lg"><span><i class="sw" style="border-color:var(--steel);border-top-width:2px"></i>Known past</span><span><i class="dot" style="background:transparent;border:2px solid var(--steel)"></i>Actual future, hidden from the method</span><span><i class="sw" style="border-color:var(--red);border-top-style:dashed"></i>Forecast</span><span><i class="box" style="background:color-mix(in srgb,var(--red) 18%,transparent)"></i>95% range from past errors</span><span>Simulated daily sales</span></div>
+<div class="cv" style="height:290px"><canvas id="hz-c1" role="img" aria-label="Recent daily sales with a multi-day forecast and the actual future values"></canvas></div>
+<div class="lab">Average absolute error for each horizon over every possible start day (bars: chosen method, dashed: naive)</div>
+<div class="cv" style="height:200px"><canvas id="hz-c2" role="img" aria-label="Average absolute error by horizon"></canvas></div>
+<div class="try"><h3>Try this</h3><ul>
+<li>Compare the flat moving average with seasonal naive: which one gets Sundays right?</li>
+<li>Recursive moving average with k = 7: after 7 days the window contains only forecasts. What happens to the line?</li>
+<li>Move the start day: do the bars in the lower chart change? (They don't: they summarize every start day.)</li>
+</ul></div>
+</div></section>
+
+<section class="band" id="stepper"><div class="wrap">
+<h2>Step by step: a new multi-day forecast every day, with its errors collected by horizon</h2>
+<p>At each step the method forecasts the chosen number of days using only the days known so far. Then one more day is revealed, "today" moves forward by one day and a new forecast is made. The first two methods apply a moving average to the changes instead of the values: the average daily change (drift), or the average change from the same weekday last week, added back to the last known values.</p>
+<div class="panel">
+<div class="row"><div class="seg" id="st-me"></div></div>
+<div class="row"><label for="st-h">Days to forecast</label><input type="range" id="st-h" min="1" max="21" step="1" value="10"><output id="st-hv"></output></div>
+<div class="row"><label for="st-k">Window length k (days)</label><input type="range" id="st-k" min="2" max="14" step="1" value="7"><output id="st-kv"></output></div>
+<div class="row"><label for="st-al">Weight α (exponential)</label><input type="range" id="st-al" min="0.1" max="0.9" step="0.05" value="0.3"><output id="st-alv"></output></div>
+<div class="row"><span class="chk"><input type="checkbox" id="st-cmp" checked><label for="st-cmp">Also show the plain moving average (flat)</label></span></div>
+<div class="row"><button type="button" id="st-bk">Step back</button><button type="button" id="st-pl">Play</button><button type="button" id="st-fw">Step forward</button><button type="button" id="st-ed">Jump to the last step</button><button type="button" id="st-rs">Start over</button><label for="st-sp" style="min-width:auto">Speed</label><input type="range" id="st-sp" min="1" max="10" value="4" style="flex:0 1 140px"></div>
+</div>
+<div class="calc"><div id="st-c1" style="font-weight:500"></div><div class="f" id="st-c2"></div><div class="f" id="st-c2b"></div><div class="small" id="st-c3"></div></div>
+<div class="lg"><span><i class="dot" style="background:var(--steel)"></i>Known days</span><span><i class="dot" style="background:transparent;border:2px solid var(--steel)"></i>Not known yet</span><span><i class="dot" style="background:var(--blue)"></i>Days used by the method</span><span><i class="sw" style="border-color:var(--red);border-top-style:dashed"></i>Forecast</span><span><i class="sw" style="border-color:var(--steel);border-top-style:dashed"></i>Plain moving average</span><span><i style="display:inline-block;width:3px;height:14px;background:var(--ink)"></i>Error</span><span>Simulated daily sales</span></div>
+<svg id="st-sv" viewBox="0 0 680 330" width="100%" role="img" aria-label="Daily sales with the days used, the forecast and its errors"></svg>
+<div class="two" style="margin-top:8px">
+<div><div class="lab">This step's forecast, day by day</div><div class="scroll" style="max-height:460px;overflow-y:auto"><table class="tbl" id="st-tb"></table></div></div>
+<div><div class="lab">Average absolute error by horizon, over all steps so far</div><svg id="st-ev" viewBox="0 0 330 235" width="100%" role="img" aria-label="Average absolute error for each number of days ahead"></svg><p class="small" id="st-en"></p></div>
+</div>
+<div class="try"><h3>Try this</h3><ul>
+<li>Drift: the forecast is a sloped line, today's value + h × average change. Check one row of the table by hand.</li>
+<li>Set k to 5 for the drift method: the weekly swings leak into the average change and the errors jump. Then try 7 or 14.</li>
+<li>Raise "Days to forecast" from 7 to 14 for the weekly method: from day 8 on, the same week is reused with twice the weekly change.</li>
+</ul></div>
+</div></section>
+
+<section class="band" id="window"><div class="wrap">
+<h2>Choose the window by testing it; with a weekly pattern, multiples of 7 win</h2>
+<p>Each point is the average absolute error of 10-day forecasts for one window length, over about 315 start days in a simulated year of daily sales with a weekly pattern. A window of 7, 14, 21 or 28 days contains every weekday equally often, so the weekly swings cancel. The drift line starts far above the chart for small windows (211 at k = 1, 128 at k = 2).</p>
+<div class="lg"><span><i class="sw" style="border-color:var(--red)"></i>Moving average (flat)</span><span><i class="sw" style="border-color:var(--steel);border-top-style:dashed"></i>Average change (drift)</span><span><i class="sw" style="border-color:var(--blue)"></i>Last week + average weekly change</span><span>Simulated data, lower is better</span></div>
+<div class="cv" style="height:320px"><canvas id="wn-c" role="img" aria-label="Average 10-day forecast error for window lengths 1 to 28 for three methods"></canvas></div>
+<div class="try"><h3>How to choose k</h3><ul>
+<li>With seasonality, use a multiple of the season length: 7 for daily data with a weekly pattern, 12 for monthly data with a yearly pattern.</li>
+<li>Test candidate windows with rolling-origin evaluation at the horizon you actually need, and prefer a flat region of the curve to one sharp minimum.</li>
+<li>Slowly changing level: longer windows. Frequent shifts: shorter ones. Never reach back across a known structural change.</li>
+<li>The method matters more than the window: the weekly-change method beats the best moving average and the best drift for almost any k.</li>
+</ul></div>
+</div></section>
+
+<section class="band chap"><div class="wrap"><h2>Chapter 5: Real data and choosing a model</h2><p>The airline passengers series step by step, and a map of model families.</p></div></section>
 
 <section class="band" id="airline"><div class="wrap">
 <h2>Log, a lag-1 difference and a lag-12 difference make the airline series stationary</h2>
@@ -338,7 +442,7 @@ input[type=range]{accent-color:var(--red);height:44px}input[type=checkbox]{accen
 <p class="small" style="margin-top:12px">Nested: AR, MA ⊂ ARMA ⊂ ARIMA ⊂ SARIMA ⊂ SARIMAX, and SES ⊂ Holt ⊂ Holt-Winters ⊂ ETS. Equivalent: naive = ARIMA(0,1,0), simple exponential smoothing = ARIMA(0,1,1), seasonal naive = SARIMA(0,0,0)(0,1,0)m.</p>
 </div></section>
 
-<footer class="band chap"><div class="wrap"><p class="small" style="margin:0">All series are simulated except the airline passengers (monthly, 1949–1960). The charts use Chart.js.</p></div></footer>
+<footer class="band chap"><div class="wrap"><p class="small" style="margin:0">All series are simulated except the airline passengers (monthly, 1949–1960). The window-length chart summarizes a simulated year of daily sales. The charts use Chart.js.</p></div></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script>
@@ -353,8 +457,8 @@ readK();
 const draws=[];
 const ok=typeof Chart!=='undefined';
 if(ok){Chart.defaults.font.family='Inter, system-ui, sans-serif';Chart.defaults.font.size=12}
-function mk(id,cfg){const o=cfg.options||(cfg.options={});o.responsive=true;o.maintainAspectRatio=false;o.animation=false;o.plugins=Object.assign({legend:{display:false},tooltip:{enabled:false}},o.plugins||{});return new Chart($(id),cfg)}
-function up(c){for(const s of Object.values(c.options.scales||{})){if(s.ticks)s.ticks.color=K.mute;if(s.grid&&s.grid.display!==false)s.grid.color=K.grid;if(s.title)s.title.color=K.mute;if(s.border)s.border.color=K.grid}c.update('none')}
+function mk(id,cfg){const o=cfg.options||(cfg.options={});o.responsive=true;o.maintainAspectRatio=false;o.animation=false;o.plugins=Object.assign({legend:{display:false},tooltip:{enabled:false},colors:{enabled:false}},o.plugins||{});return new Chart($(id),cfg)}
+function up(c){for(const s of Object.values(c.options.scales||{})){if(s.ticks)s.ticks.color=K.mute;if(s.grid&&s.grid.display!==false)s.grid.color=K.grid;if(s.title)s.title.color=K.mute;if(s.border)s.border.color=K.grid}c.update()}
 function norm(sd,n){let s=((sd*7919+12345)%2147483646)+1;const r=()=>{s=(s*16807)%2147483647;return s/2147483647};for(let k=0;k<8;k++)r();const z=[];for(let i=0;i<n;i++){const u=r()||1e-9,v=r();z.push(Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v))}return z}
 function perm(sd,n){let s=((sd*48271+7)%2147483646)+1;const r=()=>{s=(s*16807)%2147483647;return s/2147483647};const p=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(r()*(i+1));[p[i],p[j]]=[p[j],p[i]]}return p}
 const mean=a=>a.reduce((p,q)=>p+q,0)/a.length;
@@ -689,6 +793,68 @@ $('fc-nd').onclick=()=>{seed++;z=norm(seed,N+61);draw()};
 draws.push(draw);draw();
 });
 
+sec('rolling',()=>{
+const N=Y.length;let ty='tr';
+const T=[['tr','Trailing'],['ce','Centered'],['c12','2×12 centered (trend)'],['ew','Exponential (EWMA)']];
+const NT={tr:'Average of this month and the k − 1 months before it. It lags behind turns in the data.',ce:'Window placed around each month; an even k uses k + 1 months with half weight at both ends. No lag, but it needs future months.',c12:'A fixed 13-month window with half weights at the ends. It covers exactly one year, so the seasonal pattern cancels: this is the trend in seasonal_decompose.',ew:'All past months count, with weights α, α(1 − α), α(1 − α)², … A small α gives a smoother line with more lag.'};
+const c=mk('rm-c',{type:'line',data:{labels:Y.map((_,i)=>i%12===0?String(1949+i/12):''),datasets:[{data:Y,borderWidth:1.3,pointRadius:0},{data:[],borderWidth:2.5,pointRadius:0,spanGaps:false}]},options:{scales:{x:cx(),y:{}}}});
+const cen=k=>{const o=Array(N).fill(null),h=Math.floor(k/2);for(let t=h;t<N-h;t++){let s=0;if(k%2){for(let j=-h;j<=h;j++)s+=Y[t+j];o[t]=s/k}else{for(let j=-h+1;j<=h-1;j++)s+=Y[t+j];o[t]=(s+.5*(Y[t-h]+Y[t+h]))/k}}return o};
+seg('rm-ty',T,()=>ty,k=>{ty=k;draw()});
+function draw(){
+const k=+$('rm-k').value,a=+$('rm-al').value;$('rm-kv').textContent=k+' months';$('rm-alv').textContent=a.toFixed(2);$('rm-nt').textContent=NT[ty];
+let s=Array(N).fill(null),ms='',fu='';
+if(ty==='tr'){for(let t=k-1;t<N;t++){let v=0;for(let j=0;j<k;j++)v+=Y[t-j];s[t]=v/k}ms=(k-1)+' / 0';fu='No'}
+if(ty==='ce'){s=cen(k);const h=Math.floor(k/2);ms=h+' / '+h;fu='Yes'}
+if(ty==='c12'){s=cen(12);ms='6 / 6';fu='Yes'}
+if(ty==='ew'){let v=Y[0];for(let t=0;t<N;t++){v=t?a*Y[t]+(1-a)*v:Y[0];s[t]=v}ms='0 / 0';fu='No'}
+const d=c.data.datasets;d[0].borderColor=K.steel;d[1].data=s.map(v=>v===null?null:+v.toFixed(2));d[1].borderColor=K.red;up(c);
+$('rm-m1').textContent=s[6]===null?'missing':s[6].toFixed(2);$('rm-m2').textContent=ms;$('rm-m3').textContent=fu;
+}
+on(['rm-k','rm-al'],draw);draws.push(draw);draw();
+});
+
+sec('horizon',()=>{
+const N=150,HM=14,z1=norm(41,N),z2=norm(17,N),wk=[5,0,5,10,25,30,-75],D=[];{let lv=200;for(let t=0;t<N;t++){lv+=2*z1[t];D.push(lv+wk[t%7]+8*z2[t])}}
+const WDN=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const M={ma:['Moving average (flat)','Average of the last k days, repeated for every future day. The window cannot move because no new data arrives.'],mar:['Moving average (recursive)','Each forecast is added to the data as if it had happened, then the window moves.'],ses:['Exponential smoothing','The smoothed level after the last day, repeated for every future day.'],nv:['Naive','The last observed day, repeated for every future day.'],sn:['Seasonal naive (weekly)','Each future day gets the value of the same weekday in the last observed week.']};
+let me='ma';
+const fc=(m,o,h,k,a)=>{const y=D.slice(0,o+1),n=y.length;
+if(m==='ma'){const v=mean(y.slice(n-k));return Array(h).fill(v)}
+if(m==='mar'){const ext=y.slice(),out=[];for(let j=0;j<h;j++){const v=mean(ext.slice(ext.length-k));out.push(v);ext.push(v)}return out}
+if(m==='ses'){let s=y[0];for(let i=1;i<n;i++)s=a*y[i]+(1-a)*s;return Array(h).fill(s)}
+if(m==='nv')return Array(h).fill(y[n-1]);
+return [...Array(h)].map((_,j)=>y[n-7+(j%7)])};
+const ev=(m,k,a)=>{const ab=Array(HM).fill(0),sq=Array(HM).fill(0),cn=Array(HM).fill(0);for(let o=35;o<N-1;o++){const f=fc(m,o,HM,k,a);for(let j=0;j<HM&&o+1+j<N;j++){const e=D[o+1+j]-f[j];ab[j]+=Math.abs(e);sq[j]+=e*e;cn[j]++}}return {mae:ab.map((v,j)=>v/cn[j]),rmse:sq.map((v,j)=>Math.sqrt(v/cn[j]))}};
+const c1=mk('hz-c1',{type:'scatter',data:{datasets:[...bandSets().map(d=>({...d,showLine:true})),{data:[],showLine:true,borderWidth:1.5,pointRadius:2.5},{data:[],pointRadius:4,borderWidth:1.8},{data:[],showLine:true,borderDash:[6,4],borderWidth:2.5,pointRadius:4}]},options:{scales:{x:{type:'linear',grid:{display:false},ticks:{stepSize:7,callback:v=>'Day '+(v+1)}},y:{min:80,max:320}}}});
+const hl=[...Array(HM)].map((_,i)=>String(i+1));
+const c2=mk('hz-c2',{type:'bar',data:{labels:hl,datasets:[{data:[],borderRadius:3,barPercentage:.6},{type:'line',data:[],borderDash:[5,4],borderWidth:1.8,pointRadius:2}]},options:{scales:{x:{grid:{display:false},title:{display:true,text:'days ahead'}},y:{min:0}}}});
+seg('hz-me',Object.entries(M).map(([k,v])=>[k,v[0]]),()=>me,k=>{me=k;draw()});
+function draw(){
+const k=+$('hz-k').value,a=+$('hz-al').value,o=+$('hz-or').value,h=+$('hz-h').value;
+$('hz-kv').textContent=k+' days';$('hz-alv').textContent=a.toFixed(2);$('hz-orv').textContent='day '+(o+1)+' ('+WDN[o%7]+')';$('hz-hv').textContent=h+(h===1?' day':' days');$('hz-nt').textContent=M[me][1];
+const f=fc(me,o,h,k,a),E=ev(me,k,a),En=ev('nv',k,a),x0=Math.max(0,o-34),d=c1.data.datasets;
+c1.options.scales.x.min=x0;c1.options.scales.x.max=o+HM;
+d[0].data=f.map((v,j)=>({x:o+1+j,y:+(v-1.96*E.rmse[j]).toFixed(1)}));d[1].data=f.map((v,j)=>({x:o+1+j,y:+(v+1.96*E.rmse[j]).toFixed(1)}));d[1].backgroundColor=al(K.red,.16);
+d[2].data=D.slice(x0,o+1).map((v,i)=>({x:x0+i,y:+v.toFixed(1)}));d[2].borderColor=K.steel;d[2].pointBackgroundColor=K.steel;
+d[3].data=D.slice(o+1,Math.min(N,o+1+h)).map((v,i)=>({x:o+1+i,y:+v.toFixed(1)}));d[3].pointBackgroundColor='rgba(0,0,0,0)';d[3].borderColor=K.steel;
+d[4].data=[{x:o,y:+D[o].toFixed(1)},...f.map((v,j)=>({x:o+1+j,y:+v.toFixed(1)}))];d[4].borderColor=K.red;d[4].pointBackgroundColor=K.red;up(c1);
+const e0=c2.data.datasets[0],e1=c2.data.datasets[1];e0.data=E.mae.map(v=>+v.toFixed(2));e0.backgroundColor=E.mae.map((_,j)=>j<h?K.red:al(K.steel,.35));e1.data=En.mae.map(v=>+v.toFixed(2));e1.borderColor=K.steel;e1.pointBackgroundColor=K.steel;up(c2);
+const act=D.slice(o+1,o+1+h),err=act.map((v,j)=>Math.abs(v-f[j]));
+$('hz-m1').textContent=Math.round(f[0]);$('hz-mhl').textContent='Forecast, '+h+(h===1?' day':' days')+' ahead';$('hz-mh').textContent=Math.round(f[h-1]);
+$('hz-mer').textContent=err.length?mean(err).toFixed(1):'–';$('hz-mr').textContent='±'+Math.round(1.96*E.rmse[h-1]);
+}
+on(['hz-k','hz-al','hz-or','hz-h'],draw);draws.push(draw);draw();
+});
+
+sec('window',()=>{
+const L=[...Array(28)].map((_,i)=>String(i+1));
+const S=[[34.6,31.2,28.8,27.5,26.3,25.4,24.6,25,25.3,25.4,25.4,25.3,25.1,24.9,25,25.2,25.2,25.3,25.3,25.2,25,25.1,25.2,25.3,25.3,25.3,25.2,25.1],[211.5,128,98,82.7,70.6,61.4,37.2,53.5,52,50.9,50.5,49,46.6,36,43.7,43.3,43.2,43.7,43.5,42.3,35.5,40.5,40,40.1,40.8,40.9,40.1,35.3],[15.8,13.7,13,12.7,12.6,12.6,12.6,12.5,12.4,12.3,12.2,12.1,12.1,12.1,12,11.9,11.9,11.8,11.8,11.7,11.6,11.6,11.5,11.4,11.4,11.3,11.3,11.2]];
+const NM=['Moving average (flat)','Average change (drift)','Last week + average weekly change'];
+const c=mk('wn-c',{type:'line',data:{labels:L,datasets:S.map((v,i)=>{const cc=[K.red,K.steel,K.blue][i];return {label:NM[i],data:v,borderWidth:2.2,pointRadius:2.5,borderDash:i===1?[6,4]:[],tension:0,borderColor:cc,backgroundColor:cc,pointBackgroundColor:cc,pointBorderColor:cc}})},options:{plugins:{colors:{enabled:false},tooltip:{enabled:true,mode:'index',intersect:false,callbacks:{title:c=>'Window k = '+c[0].label}}},scales:{x:{grid:{display:false},title:{display:true,text:'window length k (days)'}},y:{min:0,max:80,title:{display:true,text:'average absolute error'}}}}});
+function draw(){const cs=[K.red,K.steel,K.blue];c.data.datasets.forEach((d,i)=>{d.borderColor=cs[i];d.backgroundColor=cs[i];d.pointBackgroundColor=cs[i];d.pointBorderColor=cs[i]});up(c);c.update()}
+draws.push(draw);draw();
+});
+
 sec('airline',()=>{
 const dif=(a,k)=>a.map((v,i)=>i>=k&&a[i-k]!==null&&v!==null?v-a[i-k]:null),L=Y.map(Math.log);
 const O={raw:['Original y',()=>Y,'Trend dominates: every lag is strongly positive and the bars fade very slowly.','0.815, p 0.992','1.651, p ≤ 0.01','Not stationary'],
@@ -711,6 +877,141 @@ draws.push(draw);draw();
 });
 
 }
+
+sec('maforecast',()=>{
+const D=Y.slice(0,42),H=36,N=42,lab=i=>MN[i%12]+' '+(1949+Math.floor(i/12)),sh=i=>MN[i%12]+' '+String(49+Math.floor(i/12));
+const T=[['tr','Moving average'],['wl','Weighted moving average'],['ew','Exponential smoothing']];
+let ty='tr',t=2,timer=null;
+const W=tt=>{const k=+$('mf-k').value,a=+$('mf-al').value;
+if(ty==='tr'){const i0=tt-k+1;if(i0<0)return null;return [...Array(k)].map((_,j)=>({i:i0+j,w:1/k,r:1}))}
+if(ty==='wl'){const i0=tt-k+1;if(i0<0)return null;const s=k*(k+1)/2;return [...Array(k)].map((_,j)=>({i:i0+j,w:(j+1)/s,r:j+1}))}
+return [...Array(tt+1)].map((_,i)=>({i,w:i===0?Math.pow(1-a,tt):a*Math.pow(1-a,tt-i),r:0}))};
+const FC=tt=>{const w=W(tt);return w?w.reduce((s,o)=>s+o.w*D[o.i],0):null};
+const valid=()=>[...Array(H).keys()].filter(i=>W(i));
+const f2=v=>v.toFixed(2),sg=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(2);
+const ML=48,MR=14,MT=28,MB=34,WD=680,HT=340,Y0=95,Y1=235;
+const X=i=>ML+i*(WD-ML-MR)/(N-1),Yp=v=>MT+(Y1-v)/(Y1-Y0)*(HT-MT-MB),stp=(WD-ML-MR)/(N-1);
+const tx=(x,y,s,a='middle')=>`<text x="${x}" y="${y}" text-anchor="${a}" font-size="13" style="fill:var(--mute)">${s}</text>`;
+seg('mf-ty',T,()=>ty,k=>{ty=k;fix();draw()});
+function draw(){
+const k=+$('mf-k').value,a=+$('mf-al').value;$('mf-kv').textContent=k+' months';$('mf-alv').textContent=a.toFixed(2);
+const w=W(t),fc=FC(t),mx=Math.max(...w.map(o=>o.w)),last=t===H-1,v=valid();let s='';
+s+=`<rect x="${X(H)-stp/2}" y="${MT}" width="${X(N-1)-X(H)+stp}" height="${HT-MT-MB}" style="fill:var(--steel)" fill-opacity="0.12"/>`+tx((X(H)+X(N-1))/2,MT-9,'1952');
+for(const yv of [100,150,200])s+=`<line x1="${ML}" x2="${WD-MR}" y1="${Yp(yv)}" y2="${Yp(yv)}" style="stroke:var(--grid)"/>`+tx(ML-8,Yp(yv)+4,yv,'end');
+for(let i=0;i<N;i+=6)s+=tx(X(i),HT-10,sh(i));
+for(const o of w)if(o.w/mx>.02)s+=`<rect x="${X(o.i)-stp/2}" y="${MT}" width="${stp}" height="${HT-MT-MB}" style="fill:var(--blue)" fill-opacity="${(.05+.22*o.w/mx).toFixed(3)}"/>`;
+s+=`<polyline points="${D.slice(0,H).map((yv,i)=>X(i)+','+Yp(yv)).join(' ')}" fill="none" style="stroke:var(--steel)" stroke-width="1.3"/>`;
+const pts=v.filter(i=>i<=t&&i+1<H).map(i=>[i+1,FC(i)]);
+if(pts.length>1)s+=`<polyline points="${pts.map(([i,f])=>X(i)+','+Yp(f)).join(' ')}" fill="none" style="stroke:var(--red)" stroke-width="1.8" stroke-dasharray="5 4"/>`;
+pts.forEach(([i,f])=>{if(i!==t+1)s+=`<line x1="${X(i)}" x2="${X(i)}" y1="${Yp(f)}" y2="${Yp(D[i])}" style="stroke:var(--ink)" stroke-opacity=".3" stroke-width="2"/><circle cx="${X(i)}" cy="${Yp(f)}" r="2.6" style="fill:var(--red)"/>`});
+for(const o of w)if(o.w/mx>.02)s+=`<line x1="${X(o.i)}" y1="${Yp(D[o.i])}" x2="${X(t+1)}" y2="${Yp(fc)}" style="stroke:var(--red)" stroke-width="1.1" stroke-opacity="${(.12+.55*o.w/mx).toFixed(3)}"/>`;
+const inW=new Set(w.filter(o=>o.w/mx>.02).map(o=>o.i));
+D.forEach((yv,i)=>{s+=i>=H?`<circle cx="${X(i)}" cy="${Yp(yv)}" r="3.8" fill="none" style="stroke:var(--steel)" stroke-width="1.8"/>`:inW.has(i)?`<circle cx="${X(i)}" cy="${Yp(yv)}" r="5" style="fill:var(--blue)"/>`:`<circle cx="${X(i)}" cy="${Yp(yv)}" r="3" style="fill:var(--steel)"/>`});
+if(last){for(let i=H;i<N;i++)s+=`<line x1="${X(i)}" x2="${X(i)}" y1="${Yp(fc)}" y2="${Yp(D[i])}" style="stroke:var(--ink)" stroke-opacity=".7" stroke-width="2.5"/>`;
+s+=`<line x1="${X(H)}" x2="${X(N-1)}" y1="${Yp(fc)}" y2="${Yp(fc)}" style="stroke:var(--red)" stroke-width="3" stroke-dasharray="7 4"/>`;
+for(let i=H;i<N;i++)s+=`<circle cx="${X(i)}" cy="${Yp(fc)}" r="${i===H?6.5:4}" style="fill:var(--red);stroke:var(--bg)" stroke-width="${i===H?2:0}"/>`;
+s+=`<text x="${X(N-1)+stp/2}" y="${MT+18}" text-anchor="end" font-size="13" font-weight="500" style="fill:var(--ink)">flat forecast ${f2(fc)}</text>`}
+else{s+=`<line x1="${X(t+1)}" x2="${X(t+1)}" y1="${Yp(fc)}" y2="${Yp(D[t+1])}" style="stroke:var(--ink)" stroke-opacity=".75" stroke-width="3"/><circle cx="${X(t+1)}" cy="${Yp(fc)}" r="6.5" style="fill:var(--red);stroke:var(--bg)" stroke-width="2"/>`;
+const lx=Math.min(Math.max(X(t+1),ML+60),WD-MR-60);s+=`<text x="${lx}" y="${Math.min(Yp(fc),Yp(D[t+1]))-12}" text-anchor="middle" font-size="13" font-weight="500" style="fill:var(--ink)">forecast ${f2(fc)}</text>`}
+$('mf-sv').innerHTML=s;
+const errs=pts.map(([i,f])=>Math.abs(D[i]-f)),nv=pts.map(([i])=>Math.abs(D[i]-D[i-1])),mae=a=>a.length?mean(a).toFixed(2):'–';
+const set=(i,h,m)=>{$('mf-h'+i).textContent=h;$('mf-m'+i).textContent=m};
+if(!last){const act=D[t+1];set(1,'Forecast for '+lab(t+1),f2(fc));set(2,'Actual '+lab(t+1),act);set(3,'Error (actual − forecast)',sg(act-fc));set(4,'Average absolute error, '+errs.length+(errs.length===1?' forecast':' forecasts'),mae(errs));set(5,'Naive forecast, same months',mae(nv))}
+else{const e6=D.slice(H).map(x=>Math.abs(x-fc)),n6=D.slice(H).map(x=>Math.abs(x-D[H-1]));set(1,'Forecast for Jan to Jun 1952',f2(fc)+' each');set(2,'Actual Jan to Jun 1952',D.slice(H).join(', '));set(3,'Errors, Jan to Jun 1952',D.slice(H).map(x=>Math.round(x-fc)).map(x=>(x>=0?'+':'−')+Math.abs(x)).join(', '));set(4,'Average absolute error, 6 months',mae(e6));set(5,'Naive ('+D[H-1]+' each), 6 months',mae(n6))}
+if(ty==='tr'){$('mf-c1').textContent=(last?'Last window: ':'Window: ')+lab(w[0].i)+' to '+lab(t);$('mf-c2').textContent=`forecast = (${w.map(o=>D[o.i]).join(' + ')}) / ${k} = ${f2(fc)}`}
+if(ty==='wl'){$('mf-c1').textContent=(last?'Last window: ':'Window: ')+lab(w[0].i)+' to '+lab(t)+', newest month weight '+k;$('mf-c2').textContent=`forecast = (${w.map(o=>o.r+'×'+D[o.i]).join(' + ')}) / ${k*(k+1)/2} = ${f2(fc)}`}
+if(ty==='ew'){$('mf-c1').textContent='Smoothed level after '+lab(t);$('mf-c2').textContent=t===0?`level = first value = ${D[0]}`:`level = ${a.toFixed(2)} × ${D[t]} + ${(1-a).toFixed(2)} × ${f2(FC(t-1))} = ${f2(fc)}`}
+$('mf-c3').textContent=last?'End of the data: no new months arrive, so the window cannot move and every future month gets the same forecast.':'This average becomes the forecast for '+lab(t+1)+'. Next step: the actual value is revealed and the window moves one month.';
+}
+function fix(){const v=valid();if(!v.includes(t)){const nx=v.find(i=>i>=t);t=nx===undefined?v[v.length-1]:nx}}
+const stepF=()=>{const v=valid(),i=v.indexOf(t);if(i<v.length-1){t=v[i+1];draw();return true}return false};
+const stop=()=>{clearInterval(timer);timer=null;$('mf-pl').textContent='Play'};
+const play=()=>{if(timer){stop();return}const v=valid();if(t===v[v.length-1]){t=v[0];draw()}$('mf-pl').textContent='Pause';timer=setInterval(()=>{if(!stepF())stop()},1450-130*+$('mf-sp').value)};
+$('mf-pl').onclick=play;$('mf-fw').onclick=()=>{stop();stepF()};$('mf-bk').onclick=()=>{stop();const v=valid(),i=v.indexOf(t);if(i>0){t=v[i-1];draw()}};$('mf-rs').onclick=()=>{stop();t=valid()[0];draw()};$('mf-ed').onclick=()=>{stop();t=H-1;draw()};
+$('mf-sp').addEventListener('input',()=>{if(timer){stop();play()}});
+on(['mf-k','mf-al'],()=>{fix();draw()});
+fix();draw();
+});
+
+sec('stepper',()=>{
+const N=70,z1=norm(41,N),z2=norm(17,N),wk=[5,0,5,10,25,30,-75],D=[];{let lv=200;for(let t=0;t<N;t++){lv+=2*z1[t];D.push(Math.round(lv+wk[t%7]+8*z2[t]))}}
+const WDN=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],dl=i=>'Day '+(i+1)+' '+WDN[i%7];
+const M=[['dr','Average change (drift)'],['sdr','Last week + average weekly change'],['ma','Moving average (flat)'],['mar','Moving average (recursive)'],['ses','Exponential smoothing'],['nv','Naive'],['sn','Seasonal naive (weekly)']];
+let me='dr',t=7,timer=null;
+const HH=()=>+$('st-h').value,LAST=()=>N-HH()-1,KK=()=>+$('st-k').value,AA=()=>+$('st-al').value;
+const first=m=>{m=m||me;const k=KK();return m==='dr'?k:m==='sdr'?k+6:(m==='ma'||m==='mar')?k-1:m==='sn'?6:0};
+const avgChg=o=>(D[o]-D[o-KK()])/KK();
+const avgWk=o=>{const k=KK();let s=0;for(let i=o-k+1;i<=o;i++)s+=D[i]-D[i-7];return s/k};
+function fc(o,m){m=m||me;const k=KK(),a=AA(),H=HH(),y=D.slice(0,o+1),n=y.length;
+if(m==='dr'){const c=avgChg(o);return [...Array(H)].map((_,j)=>y[n-1]+(j+1)*c)}
+if(m==='sdr'){const c=avgWk(o);return [...Array(H)].map((_,j)=>{const w=Math.ceil((j+1)/7);return D[o+j+1-7*w]+w*c})}
+if(m==='ma'){const v=mean(y.slice(n-k));return Array(H).fill(v)}
+if(m==='mar'){const ext=y.slice(),out=[];for(let j=0;j<H;j++){const v=mean(ext.slice(ext.length-k));out.push(v);ext.push(v)}return out}
+if(m==='ses'){let s=y[0];for(let i=1;i<n;i++)s=a*y[i]+(1-a)*s;return Array(H).fill(s)}
+if(m==='nv')return Array(H).fill(y[n-1]);
+return [...Array(H)].map((_,j)=>y[n-7+(j%7)])}
+function used(o){const k=KK(),a=AA();
+if(me==='dr')return [...Array(k+1)].map((_,j)=>({i:o-k+j,w:1}));
+if(me==='sdr'){const s=new Set();for(let i=o-k+1;i<=o;i++){s.add(i);s.add(i-7)}for(let i=o-6;i<=o;i++)s.add(i);return [...s].sort((p,q)=>p-q).map(i=>({i,w:1}))}
+if(me==='ma'||me==='mar')return [...Array(k)].map((_,j)=>({i:o-k+1+j,w:1}));
+if(me==='nv')return [{i:o,w:1}];if(me==='sn')return [...Array(7)].map((_,j)=>({i:o-6+j,w:1}));
+return [...Array(o+1)].map((_,i)=>({i,w:i===0?Math.pow(1-a,o):a*Math.pow(1-a,o-i)}))}
+const ML=46,MR=12,MT=24,MB=32,WD=680,HT=330,Y0=60,Y1=320;
+const X=i=>ML+i*(WD-ML-MR)/(N-1),Yp=v=>MT+(Y1-Math.max(Y0,Math.min(Y1,v)))/(Y1-Y0)*(HT-MT-MB),stp=(WD-ML-MR)/(N-1);
+const tx=(x,y,s,a='middle',fs=13)=>`<text x="${x}" y="${y}" text-anchor="${a}" font-size="${fs}" style="fill:var(--mute)">${s}</text>`;
+const sg=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(2);
+seg('st-me',M,()=>me,k=>{me=k;fix();draw()});
+function draw(){
+const k=KK(),a=AA(),H=HH(),cmp=$('st-cmp').checked&&me!=='ma'&&t>=first('ma');
+$('st-kv').textContent=k+' days';$('st-alv').textContent=a.toFixed(2);$('st-hv').textContent=H+(H===1?' day':' days');
+const f=fc(t),u=used(t),mx=Math.max(...u.map(o=>o.w));let s='';
+s+=`<rect x="${X(t+1)-stp/2}" y="${MT}" width="${X(t+H)-X(t+1)+stp}" height="${HT-MT-MB}" style="fill:var(--steel)" fill-opacity="0.12"/>`+tx(Math.min(Math.max((X(t+1)+X(t+H))/2,ML+50),WD-MR-50),MT-8,'next '+H+(H===1?' day':' days'));
+for(const v of [100,150,200,250,300])s+=`<line x1="${ML}" x2="${WD-MR}" y1="${Yp(v)}" y2="${Yp(v)}" style="stroke:var(--grid)"/>`+tx(ML-7,Yp(v)+4,v,'end');
+for(let i=0;i<N;i+=7)s+=tx(X(i),HT-9,'Day '+(i+1));
+for(const o of u)if(o.w/mx>.03)s+=`<rect x="${X(o.i)-stp/2}" y="${MT}" width="${stp}" height="${HT-MT-MB}" style="fill:var(--blue)" fill-opacity="${(.05+.22*o.w/mx).toFixed(3)}"/>`;
+s+=`<polyline points="${D.slice(0,t+1).map((v,i)=>X(i)+','+Yp(v)).join(' ')}" fill="none" style="stroke:var(--steel)" stroke-width="1.1"/>`;
+if(me==='dr')s+=`<polyline points="${u.map(o=>X(o.i)+','+Yp(D[o.i])).join(' ')}" fill="none" style="stroke:var(--blue)" stroke-width="2.4"/>`;
+if(cmp){const fm=fc(t,'ma');s+=`<polyline points="${[X(t)+','+Yp(D[t]),...fm.map((v,j)=>X(t+1+j)+','+Yp(v))].join(' ')}" fill="none" style="stroke:var(--steel)" stroke-width="1.8" stroke-dasharray="4 4"/>`}
+for(let j=0;j<H;j++)s+=`<line x1="${X(t+1+j)}" x2="${X(t+1+j)}" y1="${Yp(f[j])}" y2="${Yp(D[t+1+j])}" style="stroke:var(--ink)" stroke-opacity=".55" stroke-width="2.2"/>`;
+const uw=new Set(u.filter(o=>o.w/mx>.03).map(o=>o.i));
+D.forEach((v,i)=>{s+=i>t?`<circle cx="${X(i)}" cy="${Yp(v)}" r="3.2" fill="none" style="stroke:var(--steel)" stroke-width="1.5" stroke-opacity="${i<=t+H?1:.45}"/>`:uw.has(i)?`<circle cx="${X(i)}" cy="${Yp(v)}" r="4.5" style="fill:var(--blue)"/>`:`<circle cx="${X(i)}" cy="${Yp(v)}" r="2.8" style="fill:var(--steel)"/>`});
+s+=`<polyline points="${[X(t)+','+Yp(D[t]),...f.map((v,j)=>X(t+1+j)+','+Yp(v))].join(' ')}" fill="none" style="stroke:var(--red)" stroke-width="2.4" stroke-dasharray="6 4"/>`;
+f.forEach((v,j)=>{s+=`<circle cx="${X(t+1+j)}" cy="${Yp(v)}" r="${j===0?5.5:3.8}" style="fill:var(--red);stroke:var(--bg)" stroke-width="${j===0?2:0}"/>`});
+s+=`<line x1="${X(t)+stp/2}" x2="${X(t)+stp/2}" y1="${MT}" y2="${HT-MB}" style="stroke:var(--steel)" stroke-dasharray="3 3"/>`+tx(X(t)+stp/2-4,HT-MB-6,'today','end');
+$('st-sv').innerHTML=s;
+const dr=me==='dr',sd=me==='sdr',c=dr?avgChg(t):sd?avgWk(t):0;
+let tb=`<thead><tr><th>Forecast for</th><th>Ahead</th>${dr||sd?'<th>Calculation</th>':''}<th>Forecast</th><th>Actual</th><th>Error</th>${me==='mar'?'<th>Window</th>':''}</tr></thead><tbody>`;
+f.forEach((v,j)=>{const e=D[t+1+j]-v,w=Math.ceil((j+1)/7),cl=dr?`${D[t]} + ${j+1} × ${c.toFixed(2)}`:sd?`${D[t+j+1-7*w]} + ${w} × ${c.toFixed(2)}`:'';
+tb+=`<tr><td>${dl(t+1+j)}</td><td>${j+1}</td>`+(dr||sd?`<td style="font-family:ui-monospace,Menlo,monospace">${cl}</td>`:'')+`<td>${v.toFixed(1)}</td><td>${D[t+1+j]}</td><td style="${Math.abs(e)>40?'color:var(--red);font-weight:500':''}">${(e>=0?'+':'−')+Math.abs(e).toFixed(1)}</td>`+(me==='mar'?`<td>${Math.max(k-j,0)} real + ${Math.min(j,k)} forecast</td>`:'')+'</tr>'});
+$('st-tb').innerHTML=tb+'</tbody>';
+const fa=first(),fam=first('ma'),ab=Array(H).fill(0),abm=Array(H).fill(0);let n=0,nm=0;
+for(let o=fa;o<=t;o++){const ff=fc(o);for(let j=0;j<H;j++)ab[j]+=Math.abs(D[o+1+j]-ff[j]);n++}
+for(let o=Math.max(fa,fam);o<=t;o++){const fm=fc(o,'ma');for(let j=0;j<H;j++)abm[j]+=Math.abs(D[o+1+j]-fm[j]);nm++}
+const mae=ab.map(v=>v/n),maem=abm.map(v=>nm?v/nm:0),showM=cmp&&nm>0,mm=Math.max(60,Math.ceil(Math.max(...mae,...(showM?maem:[0]))/20)*20);
+let e='';const sl=290/H,bw=Math.min(22,sl*.7),ex=j=>34+j*sl+(sl-bw)/2,eh=v=>165*v/mm,ls=H>14?2:1;
+for(const v of [0,mm/2,mm])e+=`<line x1="30" x2="325" y1="${190-eh(v)}" y2="${190-eh(v)}" style="stroke:var(--grid)"/>`+tx(26,194-eh(v),Math.round(v),'end',12);
+mae.forEach((v,j)=>{e+=`<rect x="${ex(j)}" y="${190-eh(v)}" width="${bw}" height="${Math.max(eh(v),.5)}" rx="2" style="fill:var(--red)"/>`;if(j%ls===0||j===H-1)e+=tx(ex(j)+bw/2,207,j+1,'middle',12);if(H<=10)e+=tx(ex(j)+bw/2,185-eh(v),Math.round(v),'middle',12)});
+if(showM)e+=`<polyline points="${maem.map((v,j)=>(ex(j)+bw/2)+','+(190-eh(v))).join(' ')}" fill="none" style="stroke:var(--steel)" stroke-width="1.8" stroke-dasharray="4 3"/>`+maem.map((v,j)=>`<circle cx="${ex(j)+bw/2}" cy="${190-eh(v)}" r="2.5" style="fill:var(--steel)"/>`).join('');
+e+=tx(178,228,'days ahead','middle',12);
+$('st-ev').innerHTML=e;$('st-en').textContent='Bars: chosen method, based on '+n+(n===1?' forecast':' forecasts')+(showM?'. Dashed: plain moving average over the same start days.':'.');
+$('st-c1').textContent='Step: today is '+dl(t)+'. Forecast for '+(H===1?dl(t+1):dl(t+1)+' to '+dl(t+H))+'.';$('st-c2b').textContent='';
+if(dr){const ch=[];for(let i=t-k+1;i<=t;i++)ch.push(sg(D[i]-D[i-1]));$('st-c2').textContent=`last ${k} daily changes: ${ch.join(', ')} → average change = ${sg(c)}`;$('st-c2b').textContent=`forecast h days ahead = ${D[t]} + h × ${c.toFixed(2)}`;$('st-c3').textContent='A moving average of the changes, added back to the last value: the forecast is a sloped line. With k = 7, the seven changes add up to "today minus the same weekday last week", so the weekly pattern cancels out of the average.'}
+if(sd){const ch=[];for(let i=t-k+1;i<=t;i++)ch.push(sg(D[i]-D[i-7]));$('st-c2').textContent=`last ${k} week-on-week changes: ${ch.join(', ')} → average = ${sg(c)}`;$('st-c2b').textContent=`forecast = same weekday in the last known week + (weeks ahead) × ${c.toFixed(2)}`;$('st-c3').textContent='A moving average of the lag-7 differences: the forecast keeps the weekly shape and moves it by the average weekly change.'}
+if(me==='ma'){const w=D.slice(t-k+1,t+1);$('st-c2').textContent=`${H===1?'forecast':'every day'} = (${w.join(' + ')}) / ${k} = ${f[0].toFixed(1)}`;$('st-c3').textContent='A moving average of the values themselves: no new data arrives, so every future day gets the same value.'}
+if(me==='mar'){const w=D.slice(t-k+1,t+1);$('st-c2').textContent=H===1?`forecast = (${w.join(' + ')}) / ${k} = ${f[0].toFixed(1)}`:`day 1 = (${w.join(' + ')}) / ${k} = ${f[0].toFixed(1)}; day 2 = (${w.slice(1).join(' + ')} + ${f[0].toFixed(1)}) / ${k} = ${f[1].toFixed(1)}; …`;$('st-c3').textContent='Each forecast is added as if it were real data, then the window moves. The Window column shows how many real days and forecasts each average uses.'}
+if(me==='ses'){$('st-c2').textContent=`${H===1?'forecast':'every day'} = smoothed level after ${dl(t)} = ${f[0].toFixed(1)}`;$('st-c3').textContent='The level mixes all known days, recent ones most. Without new data it stays the same, so the forecast is flat.'}
+if(me==='nv'){$('st-c2').textContent=`${H===1?'forecast':'every day'} = last known value = ${D[t]}`;$('st-c3').textContent='Tomorrow and every later day equal today.'}
+if(me==='sn'){$('st-c2').textContent=`each day = same weekday in the last known week: ${D.slice(t-6,t+1).join(', ')}`;$('st-c3').textContent='The last week is repeated, so the forecast follows the weekly pattern without adjusting the level.'}
+}
+function fix(){const fa=first();if(t>LAST())t=LAST();if(t<fa)t=fa}
+const stepF=()=>{if(t<LAST()){t++;draw();return true}return false};
+const stop=()=>{clearInterval(timer);timer=null;$('st-pl').textContent='Play'};
+const play=()=>{if(timer){stop();return}if(t>=LAST()){t=first();draw()}$('st-pl').textContent='Pause';timer=setInterval(()=>{if(!stepF())stop()},1450-130*+$('st-sp').value)};
+$('st-pl').onclick=play;$('st-fw').onclick=()=>{stop();stepF()};$('st-bk').onclick=()=>{stop();if(t>first()){t--;draw()}};$('st-rs').onclick=()=>{stop();t=first();draw()};$('st-ed').onclick=()=>{stop();t=LAST();draw()};
+$('st-sp').addEventListener('input',()=>{if(timer){stop();play()}});
+on(['st-k','st-al','st-h'],()=>{fix();draw()});$('st-cmp').addEventListener('change',draw);
+fix();draw();
+});
 
 sec('gallery',()=>{
 const N=120;let seed=3;
